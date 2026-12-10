@@ -1,0 +1,275 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.94in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=linkblue,urlcolor=linkblue,citecolor=linkblue]{hyperref}
+
+\definecolor{linkblue}{RGB}{26,79,139}
+\definecolor{codebg}{RGB}{247,246,242}
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,breakatwhitespace=false,columns=flexible,backgroundcolor=\color{codebg},frame=single,rulecolor=\color{black!15},xleftmargin=4pt,xrightmargin=4pt,aboveskip=4pt,belowskip=4pt}
+\DeclareRobustCommand{\weblink}[2]{\href{https://avikj.github.io/go-factoring-hyperactivity/\##1}{\textcolor{linkblue}{\footnotesize[\,#2\,]}}}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{\textbf{Factoring the State Space of Go}\\[0.35em]
+\large Exact Symmetry Quotients, Benson Fixed-Point Contraction, and Boundary-Typed Causal Decomposition in Cubical Type Theory}
+\author{Avik Jain (Hyperactive Labs, Inc.)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\small Interactive Web Companion (live board factorizers \& source definitions): \href{https://avikj.github.io/go-factoring-hyperactivity/}{\texttt{https://avikj.github.io/go-factoring-hyperactivity/}}
+\end{center}
+
+\begin{abstract}
+Board games with local transition laws are ordinarily treated as monolithic game trees whose size grows exponentially in board area, forcing practical engines to rely on heuristic evaluation functions, neural surrogates, or fixed-depth search cutoffs. We take the opposite perspective, following the observation-fiber framework of hyperactivity: before any search is performed, the formal rules of Go themselves induce exact, parameter-free factorizations of the game's state space.
+
+We first formalize the Tromp-Taylor logical rules of Go over arbitrary finite undirected graphs in constructive cubical type theory, capturing connected-component liberties, three-stage clearing, Positional Superko, two-pass termination, exact doubled-integer area scoring with half-integer komi, dihedral symmetry, and an unbounded inductive winning-strategy type coupled to observation warrants. We then construct and prove four exact state-space factorizations: (i) dihedral orbit factorization through \texttt{fiberEquiv}, together with an explicit counterexample showing why Positional Superko requires joint (board, history) canonicalization rather than board-only quotienting; (ii) Knaster-Tarski greatest fixed-point contraction of Benson-immortal subspaces excluding non-vital exteriors; (iii) causal decomposition of the remaining live graph into boundary-typed induced subgames carrying barrier contact predicates, which are strictly necessary for Tromp-Taylor area additivity; and (iv) exact quotient DAG enumeration on $1\times 1$, $2\times 2$, and $3\times 3$ boards alongside a concrete $9\times 9$ barrier contraction reducing $3^{81}$ configurations to $2 \cdot 3^{27}$.
+
+\smallskip
+\noindent\textbf{Interactive edition.} Every section, formal definition, theorem, table, and figure in this manuscript links directly to its corresponding anchor and interactive board explorer in the companion web monograph at \href{https://avikj.github.io/go-factoring-hyperactivity/}{\texttt{https://avikj.github.io/go-factoring-hyperactivity/}}.
+\end{abstract}
+
+\section[Introduction: Factoring State Spaces]{Introduction: Factoring State Spaces \hfill \weblink{sec-intro}{web section}}
+\label{sec-intro}
+A standard Go board of side N has $3^{N^2}$ raw intersection colorings. On N = 9 this is $3^{81} \approx 4.43 \times 10^{38}$; on N = 19 it is $3^{361} \approx 1.74 \times 10^{172}$. Treating this space as a flat, unfactored tree conflates two distinct difficulties: genuine strategic coupling across open space, and massive structural redundancy baked into the rules. Every symmetry copy, every permanently alive region, and every causally separated component multiplies the monolithic state count while adding zero new mathematical information.
+In hyperactivity, computation and inference are unified by factoring state spaces through observation maps. For any observation f : A $\to$ B, the canonical equivalence \texttt{fiberEquiv} : A $\simeq$ $\Sigma_{b:B}\,\mathrm{fiber}(f,b)$ splits A into its quotient base B and the fibers over each reading. A predicate P on A is warranted by a reading y of o when P holds throughout fiber o y, and every refinement o' of o preserves every previously established warrant. Applied to a deterministic complete-information game, this shifts the primary task from inventing online heuristics to specifying the ruleset as a formal mathematical object and contracting its state space along exact rule-preserving quotients and product decompositions.
+\begin{quote}
+\begin{lstlisting}
+fiberEquiv : {A B : Type} -> (f : A -> B) -> Equiv A ((b : B) x fiber f b)
+Warrants   : {H O : Type} -> (H -> O) -> O -> (H -> Type) -> Type
+go-d4-factor : (n : Word) -> Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4-board n) b0)
+\end{lstlisting}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{go-d4-factor}, \texttt{go-thm-warrants-d4}, \texttt{go-thm-warrants-forcewin}\quad \weblink{sec-intro}{inspect source}.\par}
+\end{quote}
+\section[Go as a Formal Mathematical Object]{Go as a Formal Mathematical Object \hfill \weblink{sec-rules}{web section}}
+\label{sec-rules}
+Rather than hard-coding $9\times 9$ or $19\times 19$ arrays, we formulate the Tromp-Taylor logical rules over an arbitrary finite undirected graph G = (V, E) with vertex set $V = \{0, \dots, |V|-1\}$ and decidable adjacency predicate adj : Word $\to$ Word $\to$ Bool. Standard square boards arise as the family \texttt{go-grid} N with $|V| = N^2$ and unit Manhattan adjacency. Boards are materialized lists of intersection colors \texttt{GoBoard} = List GoColor, and vertex subsets are materialized lists \texttt{GoMask} = List Word.
+\begin{quote}
+\begin{lstlisting}
+data GoColor  = CEmpty | CBlack | CWhite
+data GoPlayer = PBlack | PWhite
+data GoGraph  = mkGoGraph (nV : Word) (adj : Word -> Word -> Bool)
+data GoAction = APass | APlay (v : Word)
+data GoState  = mkGoState (board : GoBoard) (turn : GoPlayer) (passes : Nat) (history : List GoBoard)
+\end{lstlisting}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{GoColor}, \texttt{GoPlayer}, \texttt{GoGraph}, \texttt{GoAction}, \texttt{GoState}\quad \weblink{sec-rules}{inspect source}.\par}
+\end{quote}
+Chains and liberties are computed directly from graph reachability without auxiliary heaps or mutable union-find state. Because every simple path on G has length at most $|V|$, iterating a single monochromatic breadth-first expansion \texttt{comp-step} exactly $|V|$ times yields the exact connected component \texttt{chain-of} G b v0. A chain survives iff \texttt{mask-has-liberty} finds an adjacent \texttt{CEmpty} vertex. Executing \texttt{APlay} v applies the three-stage Tromp-Taylor clearing law \texttt{raw-board-after}: place the mover's stone at v, simultaneously clear all zero-liberty opponent chains, then clear all zero-liberty friendly chains.
+\begin{quote}
+\begin{lstlisting}
+raw-board-after g b p v = clear-color g (player-color p)
+                            (clear-color g (player-color (opp-player p))
+                              (board-set b v (player-color p))))
+GoTransition g st act st' = (go-legal-tt g st act == true) x (st' == go-step g st act)
+\end{lstlisting}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{chain-of}, \texttt{clear-color}, \texttt{raw-board-after}, \texttt{go-legal-tt}, \texttt{go-legal-nosuicide}, \texttt{go-step}\quad \weblink{sec-rules}{inspect source}.\par}
+\end{quote}
+Positional Superko (\texttt{go-legal-tt}) requires that \texttt{APlay} v produces a board b3 distinct from both the current board and every board in history. Note that single-stone suicide without capture returns the board unchanged and is therefore forbidden automatically; we also expose \texttt{go-legal-nosuicide} for the multi-stone no-suicide variant. Two consecutive passes terminate the game (\texttt{go-terminal}). At termination, empty intersections are owned by a color iff empty-path reachability touches stones of that color exclusively (\texttt{tt-owner}). To represent standard half-integer komi (such as 7.5) with exact arithmetic, \texttt{tt-score-2x} computes 2*(area(B) - area(W)) - komi2x in \texttt{Int}.
+\begin{quote}
+\begin{lstlisting}
+data Strategy = st-term | st-play (act : GoAction) (sub : Strategy) | st-branch (f : GoAction -> Strategy)
+ForceWin gm who st = (tr : Strategy) x ValidWin gm who st tr
+go-thm-warrants-forcewin : Warrants (g o o') (g y') (ForceWin gm who) -> Warrants o' y' (ForceWin gm who)
+\end{lstlisting}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{tt-owner}, \texttt{tt-area}, \texttt{tt-score-2x}, \texttt{go-outcome}, \texttt{ForceWin}, \texttt{go-thm-warrants-forcewin}\quad \weblink{sec-rules}{inspect source}.\par}
+\end{quote}
+\section[Dihedral Symmetry Factoring and the Superko Obstruction]{Dihedral Symmetry Factoring and the Superko Obstruction \hfill \weblink{sec-symmetry}{web section}}
+\label{sec-symmetry}
+The square grid \texttt{go-grid} N admits the dihedral automorphism group $D_4$ of order 8 (generated by horizontal flip, vertical flip, and transposition via \texttt{d4-vertex}). Equipping \texttt{GoBoard} with its lexicographic total order (\texttt{CEmpty} < CBlack < CWhite) defines the canonical orbit projection \texttt{canon-d4-board} n : \texttt{GoBoard} $\to$ \texttt{GoBoard}, yielding the exact equivalence \texttt{go-d4-factor} via \texttt{fiberEquiv}. By Burnside's lemma, the number of $D_4$-canonical boards on $N\times N$ is (1/8) $\sum_{g \in D_4} 3^{c(g)}$, and adding color-swap $\mathbb{Z}_2$ (with komi $\to$ -komi) halves the non-self-dual orbits.
+Crucially, however, board-only $D_4$ canonicalization of the history set is UNSOUND under Positional Superko. A concrete witness arises already on $2\times 2$ Go: after Black opens at (0,0) and a capture sequence returns a single Black stone at (0,1), the resulting board (. B / . .) lies in the same $D_4$ orbit as the earlier board (B . / . .) yet is a distinct board under Positional Superko. Quotienting history elements individually forbids the legal capture at (0,1), collapsing the true $2\times 2$ game value from +1 to 0. Exact symmetry reduction under Positional Superko requires acting jointly by the same group element g in $D_4$ on the entire pair (b, H) $\to$ (g.b, $\{g\cdot h : h \in H\}$), canonicalizing over the stabilizer subgroup Stab(b) of the canonical board. On $2\times 2$ Go this joint quotient preserves the exact value +1 while contracting the search DAG from 10,740 raw states to 840 canonical states ($12.79\times$).
+\begin{quote}
+\begin{lstlisting}
+canon-d4-board n b = min_{sym in 0..7} (d4-board n sym b)
+go-thm-canon-idemp-3x3   : canon-d4-board #3 (canon-d4-board #3 b) == canon-d4-board #3 b
+go-thm-canon-rot-inv-3x3 : canon-d4-board #3 (d4-board #3 #5 b) == canon-d4-board #3 b
+go-thm-2x2-d4-quotient-21 : list-length d4-quotient-2x2 == 21
+\end{lstlisting}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{canon-d4-board}, \texttt{go-thm-canon-idemp-3x3}, \texttt{go-thm-canon-rot-inv-3x3}, \texttt{go-thm-2x2-d4-quotient-21}\quad \weblink{sec-symmetry}{inspect source}.\par}
+\end{quote}
+
+\begin{table}[t]
+\centering
+\caption{Exact Burnside orbit counts on $N\times N$ Go boards under $D_4$ (order 8) and $D_4 \times \mathbb{Z}_2$ (order 16, adding color swap with $\mathrm{komi} \mapsto -\mathrm{komi}$), together with exact reachable $D_4$-canonical counts for $N \le 3$. \weblink{tab-counts}{interactive table}}
+\label{tab:counts}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$N$ & Raw ($3^{N^2}$) & $D_4$ Orbits & $D_4 \times \mathbb{Z}_2$ & Reachable $D_4$ & Benson-Settled \\
+\midrule
+1 & 3 & 3 & 2 & 1 & 0 \\
+2 & 81 & 21 & 13 & 13 & 2 \\
+3 & 19,683 & 2,862 & 1,444 & 1,824 & 276 \\
+4 & 43,046,721 & 5,398,083 & 2,700,373 & --- & --- \\
+5 & $3^{25} \approx 8.47 \times 10^{11}$ & $\approx 1.06 \times 10^{11}$ & $\approx 5.30 \times 10^{10}$ & --- & --- \\
+9 & $3^{81} \approx 4.43 \times 10^{38}$ & $\approx 5.54 \times 10^{37}$ & $\approx 2.77 \times 10^{37}$ & --- & --- \\
+19 & $3^{361} \approx 1.74 \times 10^{172}$ & $\approx 2.18 \times 10^{171}$ & $\approx 1.09 \times 10^{171}$ & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Joint-Orbit Necessity under Positional Superko]
+\label{prop:superko-orbit}
+Board-only $D_4$ quotienting of history entries does not preserve legality under Positional Superko (\texttt{go-legal-tt}). On $2\times 2$ Go, replacing exact history membership with $D_4$-orbit membership alters the game-theoretic value from $+1$ to $0$. Acting jointly on pairs $(b, H) \mapsto (g\cdot b, \{g\cdot h : h \in H\})$ over $g \in D_4$ preserves all legal transitions and exact minimax value $+1$, while contracting the $2\times 2$ search DAG from $10{,}740$ raw states to $840$ canonical states ($12.79\times$). \weblink{fig-d4}{interactive $D_4$ explorer}
+\end{proposition}
+\section[Benson Greatest Fixed-Point Contraction]{Benson Greatest Fixed-Point Contraction \hfill \weblink{sec-benson}{web section}}
+\label{sec-benson}
+Symmetry factoring acts uniformly across all positions; a second, state-dependent contraction eliminates vertices whose terminal ownership is already invariant across every legal continuation. Following Benson (1976), consider the set of color-c chains X and the connected components R of $V \setminus \mathrm{occ}[c]$ containing at least one empty intersection. A region R is vital to chain q in X iff every color-c stone adjacent to R lies in union(X) and every empty vertex of R is adjacent to q. Iterating the monotone elimination operator \texttt{benson-step} (retaining chains with at least two vital regions) yields the Knaster-Tarski greatest fixed point $X^*_c$.
+A subtle boundary error arises if one unions all regions whose c-border lies in $X^*_c$ into the settled immortal set: as soon as one two-eyed corner forms on an otherwise empty board, the giant exterior ocean of the board also borders only $X^*_c$, so including non-vital regions erroneously pins the entire open board to color c. Exact contraction therefore defines $\mathrm{Imm}_c(b)$ as $X^*_c$ unioned strictly with those regions R that are vital to at least one chain q in $X^*_c$. Every vertex in $\mathrm{Imm}_c(b)$ retains permanent terminal owner c under all legal opponent move sequences, and every empty vertex in $\mathrm{Imm}_c(b)$ is factored out of the live game graph $V' = V \setminus \mathrm{Imm}(b)$.
+\begin{quote}
+\begin{lstlisting}
+benson-immortal-chains g b c = iter-nat |V| (benson-step g b c (non-color-regions g b c)) (color-chains g b c)
+Imm_c(b) = union(X*_c) U union{ R : R vital to some q in X*_c }
+go-thm-benson-contracts-half-4x4 : |Imm_B(b4-2eyes)| == 8   (V' shrinks 16 -> 8)
+go-thm-benson-1eye-mortal-4x4    : |Imm_B(b4-1eye)|  == 0
+\end{lstlisting}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{benson-immortal-chains}, \texttt{benson-immortal-area}, \texttt{go-thm-benson-contracts-half-4x4}, \texttt{go-thm-benson-1eye-mortal-4x4}\quad \weblink{sec-benson}{inspect source}.\par}
+\end{quote}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.68]
+  % Left: 4x4 2-eyed living group (Imm_B = 8, V' = 8)
+  \begin{scope}[xshift=0cm]
+    \fill[blue!8] (-0.35, 1.65) rectangle (3.35, 3.35);
+    \draw[step=1cm, gray!70, thin] (0,0) grid (3,3);
+    \node[font=\scriptsize, blue!70!black] at (0,3) {$E_1$};
+    \node[font=\scriptsize, blue!70!black] at (2,3) {$E_2$};
+    \foreach \x/\y in {1/3,3/3,0/2,1/2,2/2,3/2} {
+      \fill[black] (\x,\y) circle (0.32);
+    }
+    \node[below, font=\footnotesize] at (1.5,-0.55) {(a) Two vital eyes: $|\mathrm{Imm}_B|=8$, $|V'|=8$};
+  \end{scope}
+  % Right: 4x4 1-eye mortal group (Imm_B = 0, V' = 16)
+  \begin{scope}[xshift=9.2cm]
+    \draw[step=1cm, gray!70, thin] (0,0) grid (3,3);
+    \node[font=\scriptsize, gray!70!black] at (0,3) {$E_1$};
+    \foreach \x/\y in {1/3,2/3,3/3,0/2,1/2,2/2,3/2} {
+      \fill[black] (\x,\y) circle (0.32);
+    }
+    \node[below, font=\footnotesize] at (1.5,-0.55) {(b) One eye filled: $|\mathrm{Imm}_B|=0$, $|V'|=16$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Exact Benson fixed-point contraction on $4\times 4$ Go (\texttt{b4-2eyes} vs.\ \texttt{b4-1eye}). Shading marks the settled immortal subspace $\mathrm{Imm}_B(b) = X^*_B \cup R^*_B$, excluding the non-vital exterior rows 2--3. \weblink{fig-benson}{interactive Benson contractor}}
+\label{fig:benson}
+\end{figure}
+\section[Boundary-Typed Causal Component Decomposition]{Boundary-Typed Causal Component Decomposition \hfill \weblink{sec-components}{web section}}
+\label{sec-components}
+Once $\mathrm{Imm}(b) = \mathrm{Imm}_B(b) \cup \mathrm{Imm}_W(b)$ is excised from G, the remaining live subgraph $G' = G[V \setminus \mathrm{Imm}(b)]$ frequently disconnects into k $\ge$ 2 connected components $G_1, \dots, G_k$ with no edges crossing between distinct components. Moves, captures, and liberties inside $G_i$ are causally independent of $G_j$ for i $\neq$ j, factoring the exponential product space $3^{\sum_i |G_i|}$ into a sum of subgames of sizes $|G_i|$.
+During formal verification, a critical theorem condition surfaced: naked induced subgraphs $(G_i, b|_{G_i})$ do NOT preserve Tromp-Taylor area additivity. On a $3\times 3$ board split horizontally by a White barrier $\{3,4,5\}$ with Black stones at 0 and 8, forgetting the removed White barrier causes the empty vertices $\{1,2\}$ and $\{6,7\}$ to reach only Black inside their isolated components (summing to 6), whereas on the full board they touch both Black and the White barrier and are neutral dame (true Black area 2). Exact factorization therefore requires boundary-typed subgames \texttt{Subgame} = $(G_i, b|_{G_i}, \mathrm{bnd}_B^{(i)}, \mathrm{bnd}_W^{(i)})$, where $\mathrm{bnd}_B^{(i)}$ and $\mathrm{bnd}_W^{(i)}$ mark vertices of $G_i$ adjacent to $\mathrm{Imm}_B$ and $\mathrm{Imm}_W$. With barrier reachability included in \texttt{subgame-reaches}, Tromp-Taylor area is strictly additive across every barrier cut, as proved by reflexivity for both hostile and friendly barriers.
+\begin{quote}
+\begin{lstlisting}
+data Subgame = mkSubgame (sgGraph : GoGraph) (sgBoard : GoBoard) (sgBndB : Word -> Bool) (sgBndW : Word -> Bool)
+factor-board g b = mkFactoredBoard Imm_B Imm_W (graph-components g (V  (Imm_B U Imm_W)))
+go-thm-area-additive-split-3x3      : sum-subgame-area g3 b3-split nil wall3-w CBlack comps == tt-area g3 b3-split CBlack
+go-thm-area-additive-black-wall-3x3 : |wall3-w| + sum-subgame-area g3 b3-split-b wall3-w nil CBlack comps == tt-area g3 b3-split-b CBlack
+\end{lstlisting}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{Subgame}, \texttt{factor-board}, \texttt{induced-subgame}, \texttt{subgame-area}, \texttt{go-thm-area-additive-split-3x3}, \texttt{go-thm-area-additive-black-wall-3x3}\quad \weblink{sec-components}{inspect source}.\par}
+\end{quote}
+
+\begin{theorem}[Boundary-Typed Area Additivity]
+\label{thm:additivity}
+Let $\mathrm{Imm}(b) = \mathrm{Imm}_B(b) \cup \mathrm{Imm}_W(b)$ disconnect $G' = G[V \setminus \mathrm{Imm}(b)]$ into connected components $G_1, \dots, G_k$, and equip each $G_i$ with its boundary contact predicates $\mathrm{bnd}_B^{(i)}(u) \iff \exists w \in \mathrm{Imm}_B(b),\, u \sim w$ and $\mathrm{bnd}_W^{(i)}(u) \iff \exists w \in \mathrm{Imm}_W(b),\, u \sim w$. Then for every color $c \in \{\mathrm{Black}, \mathrm{White}\}$,
+\[
+  \mathrm{area}_c(G, b) \;=\; |\mathrm{Imm}_c(b)| \;+\; \sum_{i=1}^{k} \mathrm{subgame\_area}_c\bigl(G_i, b|_{G_i}, \mathrm{bnd}_B^{(i)}, \mathrm{bnd}_W^{(i)}\bigr).
+\]
+Omitting $(\mathrm{bnd}_B^{(i)}, \mathrm{bnd}_W^{(i)})$ violates additivity whenever an empty intersection in $G_i$ is adjacent to an opposing barrier. \weblink{fig-split}{interactive component split}
+\end{theorem}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.52]
+  % Left: 3x3 White barrier split
+  \begin{scope}[xshift=0cm, yshift=1.6cm, scale=1.35]
+    \fill[orange!12] (-0.32,1.68) rectangle (2.32,2.32);
+    \fill[teal!12] (-0.32,-0.32) rectangle (2.32,0.32);
+    \draw[step=1cm, gray!70, thin] (0,0) grid (2,2);
+    \foreach \x in {0,1,2} { \fill[white, draw=black, thick] (\x,1) circle (0.30); }
+    \fill[black] (0,2) circle (0.30);
+    \fill[black] (2,0) circle (0.30);
+    \node[below, font=\footnotesize] at (1,-0.55) {(a) $3\times 3$ barrier split: $1+1=2$};
+  \end{scope}
+  % Right: 9x9 living wall split (27 + 27 + 27)
+  \begin{scope}[xshift=6.8cm, scale=0.68]
+    \fill[orange!10] (-0.35,-0.35) rectangle (2.35,8.35);
+    \fill[blue!10] (2.65,-0.35) rectangle (5.35,8.35);
+    \fill[teal!10] (5.65,-0.35) rectangle (8.35,8.35);
+    \draw[step=1cm, gray!65, thin] (0,0) grid (8,8);
+    \foreach \y in {0,...,8} {
+      \fill[black] (3,\y) circle (0.33);
+      \fill[black] (5,\y) circle (0.33);
+    }
+    \foreach \y in {0,2,3,4,5,6,8} {
+      \fill[black] (4,\y) circle (0.33);
+    }
+    \node[font=\tiny, blue!70!black] at (4,7) {$E_1$};
+    \node[font=\tiny, blue!70!black] at (4,1) {$E_2$};
+    \node[below, font=\footnotesize] at (4,-0.75) {(b) $9\times 9$: $3^{81} \to 3^{54} \to 2\cdot 3^{27}$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Causal connected-component factorization. (a) On $3\times 3$, White barrier $\{3,4,5\}$ splits the board into two components with $\mathrm{bnd}_W$ contacts, giving exact additive Black area $1+1=2$. (b) On $9\times 9$, a two-eyed Black living wall settles $27$ intersections via Benson contraction and splits the remaining $54$ vertices into two independent $27$-vertex boundary-typed subgames. \weblink{fig-split}{interactive factorizer}}
+\label{fig:split}
+\end{figure}
+\section[Exact Small-Board Solutions and 9x9 Contraction]{Exact Small-Board Solutions and $9\times 9$ Contraction \hfill \weblink{sec-exact}{web section}}
+\label{sec-exact}
+Enumerating reachable $D_4$-canonical boards directly under \texttt{go\_rules.hypercubical} shows how rapidly the exact factorizations compound. On $1\times 1$ Go, only the empty board is reachable (single-stone suicide is illegal by Superko), giving exact value 0 (White wins for any positive komi, witnessed constructively by \texttt{go-thm-1x1-white-after-bpass}). On $2\times 2$ Go, 81 raw boards collapse to 21 $D_4$ orbits and 13 reachable $D_4$ boards (2 with Benson-immortal stones); exact Positional Superko search yields value +1 under both \texttt{go-legal-tt} and \texttt{go-legal-nosuicide}, via the 11-ply optimal line terminating at BB/W. where White's recapture is forbidden by Positional Superko. On $3\times 3$ Go, 19,683 raw boards collapse to 2,862 $D_4$ orbits and 1,824 reachable $D_4$ boards, of which 276 (15.1\%) already contain Benson-immortal subspaces.
+On $9\times 9$ Go, the exponential leverage of Benson contraction followed by boundary-typed causal splitting is dramatic. Consider a two-eyed living Black vertical wall across columns 3-5 (eyes at (1,4) and (7,4)). Exact Benson contraction certifies 27 settled intersections (reducing $3^{81} \approx 4.43 \times 10^{38}$ to $3^{54} \approx 5.81 \times 10^{25}$), and deleting this settled barrier disconnects the remaining 54 vertices into two causally independent 27-vertex boundary-typed subgames ($2 \cdot 3^{27} \approx 1.53 \times 10^{13}$), an exact lossless state-space contraction of $10^{25.77}$ without a single heuristic or parameter.
+
+\begin{figure}[t]
+\centering
+\fbox{\parbox{0.94\linewidth}{\small
+\textbf{Exact $2\times 2$ Positional Superko Principal Variation (value $+1$, komi $0$):}\\[0.35em]
+$\displaystyle B:(0,0) \to W:(1,1) \to B:(0,1) \to W:(1,0) \to B:(0,1) \to W:(0,0) \to B:(0,1) \to W:(1,0) \to B:(0,0) \to W:\mathrm{pass} \to B:\mathrm{pass}$\\[0.35em]
+At ply 9, board \texttt{BB/W.} leaves White's stone at $(1,0)$ in atari at $(1,1)$, but playing $(1,1)$ captures Black's stones and reproduces \texttt{../WW} from ply 4, which is illegal by Positional Superko. Both players pass, scoring Black area $2$ minus White area $1$ ($1$ dame at $(1,1)$) $= +1$. \hfill \weblink{fig-2x2}{step-by-step interactive PV}
+}}
+\caption{Exact 11-ply optimal sequence on $2\times 2$ Go under both \texttt{go-legal-tt} and \texttt{go-legal-nosuicide}. \weblink{fig-2x2}{interactive 2x2 stepper}}
+\label{fig:2x2}
+\end{figure}
+\section[Discussion and Open Directions]{Discussion and Open Directions \hfill \weblink{sec-discussion}{web section}}
+\label{sec-discussion}
+Specifying Go cleanly as a formal mathematical object and factoring its state space exposes the exact boundary between what follows deductively from the rules and what remains coupled. Dihedral joint-(board, history) quotienting, Benson fixed-point contraction, and boundary-typed causal component splitting are completely lossless and parameter-free. Two natural extensions complete the bridge to full $9\times 9$ and $19\times 19$ play: (1) combinatorial thermography for combining non-zero-temperature values across independent boundary-typed subgames under alternating move turns, and (2) exact causal context-fiber compression (\texttt{lib/compress.hypercubical}) over unsettled early-game regions prior to barrier formation, replacing ad-hoc online heuristics with unified observation-fiber refinement.
+
+
+\begin{thebibliography}{9}
+\bibitem{tromp-taylor}
+J.~Tromp.
+\newblock The Logical Rules of Go.
+\newblock \url{https://tromp.github.io/go.html}, 1995--2024.
+
+\bibitem{benson1976}
+D.~B.~Benson.
+\newblock Life in the Game of Go.
+\newblock \emph{Information Sciences}, 10(1):17--29, 1976.
+
+\bibitem{berlekamp1994}
+E.~Berlekamp and D.~Wolfe.
+\newblock \emph{Mathematical Go: Chilling Gets the Last Point}.
+\newblock A K Peters, 1994.
+
+\bibitem{cchm2018}
+C.~Cohen, T.~Coquand, S.~Huber, and A.~M\"ortberg.
+\newblock Cubical Type Theory: A Constructive Interpretation of the Univalence Axiom.
+\newblock \emph{FLAP}, 4(10):3127--3169, 2017.
+
+\bibitem{lafont1990}
+Y.~Lafont.
+\newblock Interaction Nets.
+\newblock In \emph{Proc.\ 17th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL)}, pages 95--108, 1990.
+
+\bibitem{hyperactivity}
+A.~Jain.
+\newblock \emph{Hyperactivity: Observation Fibers, Univalent Representation Change, and Principal-Port Interaction Nets}.
+\newblock Hyperactive Labs, Inc., \url{https://hyperactivity.ai}, 2026.
+\end{thebibliography}
+
+\end{document}

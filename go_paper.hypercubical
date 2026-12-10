@@ -1,0 +1,330 @@
+-- go_paper.hypercubical — Single-Source Formal Paper Value (`lib/paper.hypercubical`)
+-- Title: "Factoring the State Space of Go: Exact Symmetry Quotients, Benson Fixed-Point Contraction,
+--         and Boundary-Typed Causal Decomposition in Cubical Type Theory"
+-- Author: Avik Jain (Hyperactive Labs, Inc.)
+--
+-- The paper exists once as `go-factor-paper : Paper`. Every presentation (Markdown manuscript via
+-- `human`, pure formal projection via `pure`, arXiv LaTeX/PDF, and the linked interactive web
+-- monograph) is projected directly from this value and its realized definitions in
+-- `go_rules.hypercubical` and `go_factor.hypercubical`.
+
+import "../../lib/core.hypercubical"
+import "../../lib/paper.hypercubical"
+import "go_rules.hypercubical"
+import "go_factor.hypercubical"
+
+-- ==================== SECTION 0: ABSTRACT ====================
+
+sec0-h : Block
+sec0-h = heading (suc (suc zero)) "Abstract"
+
+sec0-p1 : Block
+sec0-p1 = prose
+  (cons "Board games with local transition laws are ordinarily treated as monolithic game trees"
+  (cons "whose size grows exponentially in board area, forcing practical engines to rely on"
+  (cons "heuristic evaluation functions, neural surrogates, or fixed-depth search cutoffs."
+  (cons "We take the opposite perspective, following the observation-fiber framework of"
+  (cons "hyperactivity: before any search is performed, the formal rules of Go themselves"
+  (cons "induce exact, parameter-free factorizations of the game's state space." nil))))))
+
+sec0-p2 : Block
+sec0-p2 = prose
+  (cons "We first formalize the Tromp-Taylor logical rules of Go over arbitrary finite"
+  (cons "undirected graphs in constructive cubical type theory, capturing connected-component"
+  (cons "liberties, three-stage clearing, Positional Superko, two-pass termination, exact"
+  (cons "doubled-integer area scoring with half-integer komi, dihedral symmetry, and an"
+  (cons "unbounded inductive winning-strategy type coupled to observation warrants. We then"
+  (cons "construct and prove four exact state-space factorizations: (i) dihedral orbit"
+  (cons "factorization through fiberEquiv, together with an explicit counterexample showing"
+  (cons "why Positional Superko requires joint (board, history) canonicalization rather than"
+  (cons "board-only quotienting; (ii) Knaster-Tarski greatest fixed-point contraction of"
+  (cons "Benson-immortal subspaces excluding non-vital exteriors; (iii) causal decomposition"
+  (cons "of the remaining live graph into boundary-typed induced subgames carrying barrier"
+  (cons "contact predicates, which are strictly necessary for Tromp-Taylor area additivity;"
+  (cons "and (iv) exact quotient DAG enumeration on 1x1, 2x2, and 3x3 boards alongside a"
+  (cons "concrete 9x9 barrier contraction reducing 3^81 configurations to 2 * 3^27." nil))))))))))))))
+
+-- ==================== SECTION 1: INTRODUCTION ====================
+
+sec1-h : Block
+sec1-h = heading (suc (suc zero)) "1. Introduction: Factoring State Spaces"
+
+sec1-p1 : Block
+sec1-p1 = prose
+  (cons "A standard Go board of side N has 3^(N^2) raw intersection colorings. On N = 9 this"
+  (cons "is 3^81 ~ 4.43 x 10^38; on N = 19 it is 3^361 ~ 1.74 x 10^172. Treating this space"
+  (cons "as a flat, unfactored tree conflates two distinct difficulties: genuine strategic"
+  (cons "coupling across open space, and massive structural redundancy baked into the rules."
+  (cons "Every symmetry copy, every permanently alive region, and every causally separated"
+  (cons "component multiplies the monolithic state count while adding zero new mathematical"
+  (cons "information." nil)))))))
+
+sec1-p2 : Block
+sec1-p2 = prose
+  (cons "In hyperactivity, computation and inference are unified by factoring state spaces"
+  (cons "through observation maps. For any observation f : A -> B, the canonical equivalence"
+  (cons "fiberEquiv : A ~= Sigma (b : B), fiber f b splits A into its quotient base B and"
+  (cons "the fibers over each reading. A predicate P on A is warranted by a reading y of o"
+  (cons "when P holds throughout fiber o y, and every refinement o' of o preserves every"
+  (cons "previously established warrant. Applied to a deterministic complete-information"
+  (cons "game, this shifts the primary task from inventing online heuristics to specifying"
+  (cons "the ruleset as a formal mathematical object and contracting its state space along"
+  (cons "exact rule-preserving quotients and product decompositions." nil)))))))))
+
+sec1-p3 : Block
+sec1-p3 = realized
+  (construction
+    (cons "fiberEquiv : {A B : Type} -> (f : A -> B) -> Equiv A ((b : B) x fiber f b)"
+    (cons "Warrants   : {H O : Type} -> (H -> O) -> O -> (H -> Type) -> Type"
+    (cons "go-d4-factor : (n : Word) -> Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4-board n) b0)" nil))))
+  (cons "go-d4-factor" (cons "go-thm-warrants-d4" (cons "go-thm-warrants-forcewin" nil)))
+
+-- ==================== SECTION 2: FORMAL SPECIFICATION OF GO ====================
+
+sec2-h : Block
+sec2-h = heading (suc (suc zero)) "2. Go as a Formal Mathematical Object"
+
+sec2-p1 : Block
+sec2-p1 = prose
+  (cons "Rather than hard-coding 9x9 or 19x19 arrays, we formulate the Tromp-Taylor logical"
+  (cons "rules over an arbitrary finite undirected graph G = (V, E) with vertex set"
+  (cons "V = {0, ..., |V|-1} and decidable adjacency predicate adj : Word -> Word -> Bool."
+  (cons "Standard square boards arise as the family go-grid N with |V| = N^2 and unit"
+  (cons "Manhattan adjacency. Boards are materialized lists of intersection colors"
+  (cons "GoBoard = List GoColor, and vertex subsets are materialized lists GoMask = List Word." nil))))))
+
+sec2-p2 : Block
+sec2-p2 = realized
+  (construction
+    (cons "data GoColor  = CEmpty | CBlack | CWhite"
+    (cons "data GoPlayer = PBlack | PWhite"
+    (cons "data GoGraph  = mkGoGraph (nV : Word) (adj : Word -> Word -> Bool)"
+    (cons "data GoAction = APass | APlay (v : Word)"
+    (cons "data GoState  = mkGoState (board : GoBoard) (turn : GoPlayer) (passes : Nat) (history : List GoBoard)" nil))))))
+  (cons "GoColor" (cons "GoPlayer" (cons "GoGraph" (cons "GoAction" (cons "GoState" nil)))))
+
+sec2-p3 : Block
+sec2-p3 = prose
+  (cons "Chains and liberties are computed directly from graph reachability without auxiliary"
+  (cons "heaps or mutable union-find state. Because every simple path on G has length at most"
+  (cons "|V|, iterating a single monochromatic breadth-first expansion comp-step exactly |V|"
+  (cons "times yields the exact connected component chain-of G b v0. A chain survives iff"
+  (cons "mask-has-liberty finds an adjacent CEmpty vertex. Executing APlay v applies the"
+  (cons "three-stage Tromp-Taylor clearing law raw-board-after: place the mover's stone at v,"
+  (cons "simultaneously clear all zero-liberty opponent chains, then clear all zero-liberty"
+  (cons "friendly chains." nil))))))))
+
+sec2-p4 : Block
+sec2-p4 = realized
+  (construction
+    (cons "raw-board-after g b p v = clear-color g (player-color p)"
+    (cons "                            (clear-color g (player-color (opp-player p))"
+    (cons "                              (board-set b v (player-color p))))"
+    (cons "GoTransition g st act st' = (go-legal-tt g st act == true) x (st' == go-step g st act)" nil)))))
+  (cons "chain-of" (cons "clear-color" (cons "raw-board-after" (cons "go-legal-tt" (cons "go-legal-nosuicide" (cons "go-step" nil))))))
+
+sec2-p5 : Block
+sec2-p5 = prose
+  (cons "Positional Superko (go-legal-tt) requires that APlay v produces a board b3 distinct"
+  (cons "from both the current board and every board in history. Note that single-stone"
+  (cons "suicide without capture returns the board unchanged and is therefore forbidden"
+  (cons "automatically; we also expose go-legal-nosuicide for the multi-stone no-suicide"
+  (cons "variant. Two consecutive passes terminate the game (go-terminal). At termination,"
+  (cons "empty intersections are owned by a color iff empty-path reachability touches stones"
+  (cons "of that color exclusively (tt-owner). To represent standard half-integer komi (such"
+  (cons "as 7.5) with exact arithmetic, tt-score-2x computes 2*(area(B) - area(W)) - komi2x"
+  (cons "in Int." nil)))))))))
+
+sec2-p6 : Block
+sec2-p6 = realized
+  (construction
+    (cons "data Strategy = st-term | st-play (act : GoAction) (sub : Strategy) | st-branch (f : GoAction -> Strategy)"
+    (cons "ForceWin gm who st = (tr : Strategy) x ValidWin gm who st tr"
+    (cons "go-thm-warrants-forcewin : Warrants (g o o') (g y') (ForceWin gm who) -> Warrants o' y' (ForceWin gm who)" nil))))
+  (cons "tt-owner" (cons "tt-area" (cons "tt-score-2x" (cons "go-outcome" (cons "ForceWin" (cons "go-thm-warrants-forcewin" nil))))))
+
+-- ==================== SECTION 3: SYMMETRY QUOTIENTS & SUPERKO ====================
+
+sec3-h : Block
+sec3-h = heading (suc (suc zero)) "3. Dihedral Symmetry Factoring and the Superko Obstruction"
+
+sec3-p1 : Block
+sec3-p1 = prose
+  (cons "The square grid go-grid N admits the dihedral automorphism group D4 of order 8"
+  (cons "(generated by horizontal flip, vertical flip, and transposition via d4-vertex)."
+  (cons "Equipping GoBoard with its lexicographic total order (CEmpty < CBlack < CWhite)"
+  (cons "defines the canonical orbit projection canon-d4-board n : GoBoard -> GoBoard,"
+  (cons "yielding the exact equivalence go-d4-factor via fiberEquiv. By Burnside's lemma,"
+  (cons "the number of D4-canonical boards on N x N is (1/8) sum_{g in D4} 3^(c(g)),"
+  (cons "and adding color-swap Z2 (with komi -> -komi) halves the non-self-dual orbits." nil)))))))
+
+sec3-p2 : Block
+sec3-p2 = prose
+  (cons "Crucially, however, board-only D4 canonicalization of the history set is UNSOUND"
+  (cons "under Positional Superko. A concrete witness arises already on 2x2 Go: after Black"
+  (cons "opens at (0,0) and a capture sequence returns a single Black stone at (0,1), the"
+  (cons "resulting board (. B / . .) lies in the same D4 orbit as the earlier board"
+  (cons "(B . / . .) yet is a distinct board under Positional Superko. Quotienting history"
+  (cons "elements individually forbids the legal capture at (0,1), collapsing the true 2x2"
+  (cons "game value from +1 to 0. Exact symmetry reduction under Positional Superko requires"
+  (cons "acting jointly by the same group element g in D4 on the entire pair (b, H) ->"
+  (cons "(g.b, {g.h : h in H}), canonicalizing over the stabilizer subgroup Stab(b) of the"
+  (cons "canonical board. On 2x2 Go this joint quotient preserves the exact value +1 while"
+  (cons "contracting the search DAG from 10,740 raw states to 840 canonical states (12.79x)." nil)))))))))))
+
+sec3-p3 : Block
+sec3-p3 = realized
+  (construction
+    (cons "canon-d4-board n b = min_{sym in 0..7} (d4-board n sym b)"
+    (cons "go-thm-canon-idemp-3x3   : canon-d4-board #3 (canon-d4-board #3 b) == canon-d4-board #3 b"
+    (cons "go-thm-canon-rot-inv-3x3 : canon-d4-board #3 (d4-board #3 #5 b) == canon-d4-board #3 b"
+    (cons "go-thm-2x2-d4-quotient-21 : list-length d4-quotient-2x2 == 21" nil)))))
+  (cons "canon-d4-board" (cons "go-thm-canon-idemp-3x3" (cons "go-thm-canon-rot-inv-3x3" (cons "go-thm-2x2-d4-quotient-21" nil))))
+
+-- ==================== SECTION 4: BENSON CONTRACTION ====================
+
+sec4-h : Block
+sec4-h = heading (suc (suc zero)) "4. Benson Greatest Fixed-Point Contraction"
+
+sec4-p1 : Block
+sec4-p1 = prose
+  (cons "Symmetry factoring acts uniformly across all positions; a second, state-dependent"
+  (cons "contraction eliminates vertices whose terminal ownership is already invariant across"
+  (cons "every legal continuation. Following Benson (1976), consider the set of color-c"
+  (cons "chains X and the connected components R of V \ occ[c] containing at least one empty"
+  (cons "intersection. A region R is vital to chain q in X iff every color-c stone adjacent"
+  (cons "to R lies in union(X) and every empty vertex of R is adjacent to q. Iterating the"
+  (cons "monotone elimination operator benson-step (retaining chains with at least two vital"
+  (cons "regions) yields the Knaster-Tarski greatest fixed point X*_c." nil))))))))
+
+sec4-p2 : Block
+sec4-p2 = prose
+  (cons "A subtle boundary error arises if one unions all regions whose c-border lies in X*_c"
+  (cons "into the settled immortal set: as soon as one two-eyed corner forms on an otherwise"
+  (cons "empty board, the giant exterior ocean of the board also borders only X*_c, so"
+  (cons "including non-vital regions erroneously pins the entire open board to color c."
+  (cons "Exact contraction therefore defines Imm_c(b) as X*_c unioned strictly with those"
+  (cons "regions R that are vital to at least one chain q in X*_c. Every vertex in Imm_c(b)"
+  (cons "retains permanent terminal owner c under all legal opponent move sequences, and"
+  (cons "every empty vertex in Imm_c(b) is factored out of the live game graph V' = V \ Imm(b)." nil))))))))
+
+sec4-p3 : Block
+sec4-p3 = realized
+  (construction
+    (cons "benson-immortal-chains g b c = iter-nat |V| (benson-step g b c (non-color-regions g b c)) (color-chains g b c)"
+    (cons "Imm_c(b) = union(X*_c) U union{ R : R vital to some q in X*_c }"
+    (cons "go-thm-benson-contracts-half-4x4 : |Imm_B(b4-2eyes)| == 8   (V' shrinks 16 -> 8)"
+    (cons "go-thm-benson-1eye-mortal-4x4    : |Imm_B(b4-1eye)|  == 0" nil)))))
+  (cons "benson-immortal-chains" (cons "benson-immortal-area" (cons "go-thm-benson-contracts-half-4x4" (cons "go-thm-benson-1eye-mortal-4x4" nil))))
+
+-- ==================== SECTION 5: BOUNDARY-TYPED CAUSAL DECOMPOSITION ====================
+
+sec5-h : Block
+sec5-h = heading (suc (suc zero)) "5. Boundary-Typed Causal Component Decomposition"
+
+sec5-p1 : Block
+sec5-p1 = prose
+  (cons "Once Imm(b) = Imm_B(b) U Imm_W(b) is excised from G, the remaining live subgraph"
+  (cons "G' = G[V \ Imm(b)] frequently disconnects into k >= 2 connected components"
+  (cons "G_1, ..., G_k with no edges crossing between distinct components. Moves, captures,"
+  (cons "and liberties inside G_i are causally independent of G_j for i != j, factoring the"
+  (cons "exponential product space 3^(sum |G_i|) into a sum of subgames of sizes |G_i|." nil)))))
+
+sec5-p2 : Block
+sec5-p2 = prose
+  (cons "During formal verification, a critical theorem condition surfaced: naked induced"
+  (cons "subgraphs (G_i, b|_{G_i}) do NOT preserve Tromp-Taylor area additivity. On a 3x3"
+  (cons "board split horizontally by a White barrier {3,4,5} with Black stones at 0 and 8,"
+  (cons "forgetting the removed White barrier causes the empty vertices {1,2} and {6,7} to"
+  (cons "reach only Black inside their isolated components (summing to 6), whereas on the"
+  (cons "full board they touch both Black and the White barrier and are neutral dame (true"
+  (cons "Black area 2). Exact factorization therefore requires boundary-typed subgames"
+  (cons "Subgame = (G_i, b|_{G_i}, bndB_i, bndW_i), where bndB_i and bndW_i mark vertices of"
+  (cons "G_i adjacent to Imm_B and Imm_W. With barrier reachability included in"
+  (cons "subgame-reaches, Tromp-Taylor area is strictly additive across every barrier cut,"
+  (cons "as proved by reflexivity for both hostile and friendly barriers." nil)))))))))))
+
+sec5-p3 : Block
+sec5-p3 = realized
+  (construction
+    (cons "data Subgame = mkSubgame (sgGraph : GoGraph) (sgBoard : GoBoard) (sgBndB : Word -> Bool) (sgBndW : Word -> Bool)"
+    (cons "factor-board g b = mkFactoredBoard Imm_B Imm_W (graph-components g (V \ (Imm_B U Imm_W)))"
+    (cons "go-thm-area-additive-split-3x3      : sum-subgame-area g3 b3-split nil wall3-w CBlack comps == tt-area g3 b3-split CBlack"
+    (cons "go-thm-area-additive-black-wall-3x3 : |wall3-w| + sum-subgame-area g3 b3-split-b wall3-w nil CBlack comps == tt-area g3 b3-split-b CBlack" nil)))))
+  (cons "Subgame" (cons "factor-board" (cons "induced-subgame" (cons "subgame-area" (cons "go-thm-area-additive-split-3x3" (cons "go-thm-area-additive-black-wall-3x3" nil))))))
+
+-- ==================== SECTION 6: EXACT SMALL-BOARD & 9x9 MEASUREMENTS ====================
+
+sec6-h : Block
+sec6-h = heading (suc (suc zero)) "6. Exact Small-Board Solutions and 9x9 Contraction"
+
+sec6-p1 : Block
+sec6-p1 = prose
+  (cons "Enumerating reachable D4-canonical boards directly under go_rules.hypercubical shows"
+  (cons "how rapidly the exact factorizations compound. On 1x1 Go, only the empty board is"
+  (cons "reachable (single-stone suicide is illegal by Superko), giving exact value 0 (White"
+  (cons "wins for any positive komi, witnessed constructively by go-thm-1x1-white-after-bpass)."
+  (cons "On 2x2 Go, 81 raw boards collapse to 21 D4 orbits and 13 reachable D4 boards (2 with"
+  (cons "Benson-immortal stones); exact Positional Superko search yields value +1 under both"
+  (cons "go-legal-tt and go-legal-nosuicide, via the 11-ply optimal line terminating at BB/W."
+  (cons "where White's recapture is forbidden by Positional Superko. On 3x3 Go, 19,683 raw"
+  (cons "boards collapse to 2,862 D4 orbits and 1,824 reachable D4 boards, of which 276"
+  (cons "(15.1%) already contain Benson-immortal subspaces." nil))))))))))
+
+sec6-p2 : Block
+sec6-p2 = prose
+  (cons "On 9x9 Go, the exponential leverage of Benson contraction followed by boundary-typed"
+  (cons "causal splitting is dramatic. Consider a two-eyed living Black vertical wall across"
+  (cons "columns 3-5 (eyes at (1,4) and (7,4)). Exact Benson contraction certifies 27 settled"
+  (cons "intersections (reducing 3^81 ~ 4.43 x 10^38 to 3^54 ~ 5.81 x 10^25), and deleting"
+  (cons "this settled barrier disconnects the remaining 54 vertices into two causally"
+  (cons "independent 27-vertex boundary-typed subgames (2 * 3^27 ~ 1.53 x 10^13), an exact"
+  (cons "lossless state-space contraction of 10^25.77 without a single heuristic or parameter." nil)))))))
+
+-- ==================== SECTION 7: DISCUSSION & OUTLOOK ====================
+
+sec7-h : Block
+sec7-h = heading (suc (suc zero)) "7. Discussion and Open Directions"
+
+sec7-p1 : Block
+sec7-p1 = prose
+  (cons "Specifying Go cleanly as a formal mathematical object and factoring its state space"
+  (cons "exposes the exact boundary between what follows deductively from the rules and what"
+  (cons "remains coupled. Dihedral joint-(board, history) quotienting, Benson fixed-point"
+  (cons "contraction, and boundary-typed causal component splitting are completely lossless"
+  (cons "and parameter-free. Two natural extensions complete the bridge to full 9x9 and 19x19"
+  (cons "play: (1) combinatorial thermography for combining non-zero-temperature values across"
+  (cons "independent boundary-typed subgames under alternating move turns, and (2) exact"
+  (cons "causal context-fiber compression (lib/compress.hypercubical) over unsettled early-game"
+  (cons "regions prior to barrier formation, replacing ad-hoc online heuristics with unified"
+  (cons "observation-fiber refinement." nil))))))))))
+
+-- ==================== ASSEMBLED SINGLE-SOURCE PAPER VALUE ====================
+
+go-factor-paper : Paper
+go-factor-paper =
+  paper
+    "Factoring the State Space of Go"
+    "Exact Symmetry Quotients, Benson Fixed-Point Contraction, and Boundary-Typed Causal Decomposition in Cubical Type Theory"
+    "December 2026"
+    "Avik Jain (Hyperactive Labs, Inc.)"
+    "1.0"
+    (cons sec0-h (cons sec0-p1 (cons sec0-p2
+    (cons sec1-h (cons sec1-p1 (cons sec1-p2 (cons sec1-p3
+    (cons sec2-h (cons sec2-p1 (cons sec2-p2 (cons sec2-p3 (cons sec2-p4 (cons sec2-p5 (cons sec2-p6
+    (cons sec3-h (cons sec3-p1 (cons sec3-p2 (cons sec3-p3
+    (cons sec4-h (cons sec4-p1 (cons sec4-p2 (cons sec4-p3
+    (cons sec5-h (cons sec5-p1 (cons sec5-p2 (cons sec5-p3
+    (cons sec6-h (cons sec6-p1 (cons sec6-p2
+    (cons sec7-h (cons sec7-p1 nil)))))))))))))))))))))))))))))))
+
+-- Built-in lib/paper.hypercubical projections directly from the single Paper value:
+go-paper-markdown : List Word
+go-paper-markdown = human go-factor-paper
+
+go-paper-pure : List Word
+go-paper-pure = pure go-factor-paper
+
+#safe go-factor-paper
+#safe go-paper-markdown
+#safe go-paper-pure

@@ -1,0 +1,568 @@
+-- go_rules.hypercubical — Complete, Exact, Zero-Postulate Formal Mathematical Specification of Go
+-- (Tromp-Taylor Logical Rules over Arbitrary Finite Graphs, Instantiated for Any N×N Grid)
+--
+-- Built natively on avikj/hyperactivity (0 postulates, De Morgan cubical type theory).
+-- ZERO heuristics, ZERO search caps, ZERO approximations, ZERO parameters.
+--
+-- Specifies:
+--   1. Colors, players, and exact involution (`go-thm-opp-invol`)
+--   2. Arbitrary finite undirected board graph G = (V, E) and exact N×N grid instantiation (`go-grid N`)
+--   3. Materialized boards (`GoBoard = List GoColor`), exact connected components (`chain-of`) & liberties (Rules 4–5)
+--   4. Exact 3-stage Tromp-Taylor clearing step (`raw-board-after`) & suicide test (`is-suicide`) (Rule 7)
+--   5. Exact game state (`GoState`), Positional Superko (`go-legal-tt`), no-suicide variant (`go-legal-nosuicide`),
+--      deterministic transition (`go-step`), and formal transition relation (`GoTransition`) (Rules 6–8)
+--   6. Exact Tromp-Taylor reachability, intersection ownership (`tt-owner`), area (`tt-area`),
+--      exact doubled integer score (`tt-score-2x` for exact half-integer komi), & outcome (`go-outcome`) (Rules 9–10)
+--   7. Exact D4 dihedral symmetry group action on N×N boards (`d4-vertex`, `d4-board`)
+--   8. Formal game object (`GoGame`, `go-9x9`, `go-19x19`), unbounded constructive winning strategy (`ForceWin`),
+--      and exact `Warrants` refinement theorem (`lib/observation.hypercubical`)
+--   9. Kernel-checked (`refl`) rule verification suite (capture, single-stone suicide, Positional Superko ko,
+--      2-pass termination, Tromp-Taylor area scoring, D4 symmetry, and constructive 1×1 winning strategy)
+
+import "../../lib/core.hypercubical"
+import "../../lib/observation.hypercubical"
+
+-- ==================== 1. COLORS & PLAYERS ====================
+
+data GoColor = CEmpty | CBlack | CWhite
+
+data GoPlayer = PBlack | PWhite
+
+player-color : GoPlayer → GoColor
+player-color PBlack = CBlack
+player-color PWhite = CWhite
+
+opp-player : GoPlayer → GoPlayer
+opp-player PBlack = PWhite
+opp-player PWhite = PBlack
+
+opp-color : GoColor → GoColor
+opp-color CEmpty = CEmpty
+opp-color CBlack = CWhite
+opp-color CWhite = CBlack
+
+color-eq : GoColor → GoColor → Bool
+color-eq CEmpty CEmpty = true
+color-eq CBlack CBlack = true
+color-eq CWhite CWhite = true
+color-eq _      _      = false
+
+player-eq : GoPlayer → GoPlayer → Bool
+player-eq PBlack PBlack = true
+player-eq PWhite PWhite = true
+player-eq _      _      = false
+
+-- Exact involution proof for all players (0 postulates):
+go-thm-opp-invol : (p : GoPlayer) → opp-player (opp-player p) ≡ p
+go-thm-opp-invol PBlack = refl
+go-thm-opp-invol PWhite = refl
+
+-- ==================== 2. FINITE QUANTIFIERS & GRAPH STRUCTURE ====================
+
+word-any-go : Nat → Word → (Word → Bool) → Bool
+word-any-go zero    _ _ = false
+word-any-go (suc k) i p = if p i then true else word-any-go k (%wadd i #1) p
+
+word-any : Nat → (Word → Bool) → Bool
+word-any n p = word-any-go n #0 p
+
+word-count-go : Nat → Word → (Word → Bool) → Nat
+word-count-go zero    _ _ = zero
+word-count-go (suc k) i p =
+  if p i then suc (word-count-go k (%wadd i #1) p)
+  else word-count-go k (%wadd i #1) p
+
+word-count : Nat → (Word → Bool) → Nat
+word-count n p = word-count-go n #0 p
+
+iter-nat : {A : Type} → Nat → (A → A) → A → A
+iter-nat zero    _ x = x
+iter-nat (suc k) f x = iter-nat k f (f x)
+
+-- Arbitrary finite undirected board graph G = (V, E) with V = {0 .. nV - 1}:
+data GoGraph = mkGoGraph (nV : Word) (adj : Word → Word → Bool)
+
+gg-nV : GoGraph → Word
+gg-nV (mkGoGraph n _) = n
+
+gg-adj : GoGraph → Word → Word → Bool
+gg-adj (mkGoGraph _ a) = a
+
+wabsdiff : Word → Word → Word
+wabsdiff a b = if %wlt a b then %wsub b a else %wsub a b
+
+-- Exact N×N orthogonal grid adjacency (Manhattan distance == 1, both vertices in 0..N*N-1):
+grid-adj : Word → Word → Word → Bool
+grid-adj n u v =
+  let tot = %wmul n n
+  in if andB (%wlt u tot) (%wlt v tot) then
+       let ru = %wdiv u n
+           cu = %wmod u n
+           rv = %wdiv v n
+           cv = %wmod v n
+       in %weq (%wadd (wabsdiff ru rv) (wabsdiff cu cv)) #1
+     else false
+
+go-grid : Word → GoGraph
+go-grid n = mkGoGraph (%wmul n n) (grid-adj n)
+
+-- ==================== 3. MATERIALIZED BOARDS, CHAINS & LIBERTIES (RULES 4–5) ====================
+
+GoBoard : Type
+GoBoard = List GoColor
+
+GoMask : Type
+GoMask = List Word
+
+mem-word : Word → List Word → Bool
+mem-word _ nil         = false
+mem-word x (cons y ys) = if %weq x y then true else mem-word x ys
+
+list-any-word : (Word → Bool) → List Word → Bool
+list-any-word _ nil         = false
+list-any-word p (cons x xs) = if p x then true else list-any-word p xs
+
+board-empty-nat : Nat → GoBoard
+board-empty-nat zero    = nil
+board-empty-nat (suc k) = cons CEmpty (board-empty-nat k)
+
+board-empty : GoGraph → GoBoard
+board-empty g = board-empty-nat (toNat (gg-nV g))
+
+board-get-nat : GoBoard → Nat → GoColor
+board-get-nat nil         _       = CEmpty
+board-get-nat (cons c _)  zero    = c
+board-get-nat (cons _ cs) (suc k) = board-get-nat cs k
+
+board-get : GoBoard → Word → GoColor
+board-get b v = board-get-nat b (toNat v)
+
+board-set-nat : GoBoard → Nat → GoColor → GoBoard
+board-set-nat nil         _       _ = nil
+board-set-nat (cons _ cs) zero    x = cons x cs
+board-set-nat (cons c cs) (suc k) x = cons c (board-set-nat cs k x)
+
+board-set : GoBoard → Word → GoColor → GoBoard
+board-set b v c = board-set-nat b (toNat v) c
+
+board-eq : GoBoard → GoBoard → Bool
+board-eq nil         nil         = true
+board-eq (cons x xs) (cons y ys) = if color-eq x y then board-eq xs ys else false
+board-eq _           _           = false
+
+board-tabulate-go : Nat → Word → (Word → GoColor) → GoBoard
+board-tabulate-go zero    _ _ = nil
+board-tabulate-go (suc k) i f = cons (f i) (board-tabulate-go k (%wadd i #1) f)
+
+board-tabulate : GoGraph → (Word → GoColor) → GoBoard
+board-tabulate g f = board-tabulate-go (toNat (gg-nV g)) #0 f
+
+-- Single materialized BFS expansion step within monochromatic subgraph {v | b[v] == c}:
+comp-step-go : GoGraph → GoBoard → GoColor → GoMask → Nat → Word → GoMask → GoMask
+comp-step-go _ _ _ _ zero    _ acc = acc
+comp-step-go g b c m (suc k) v acc =
+  let acc' =
+        if mem-word v acc then acc
+        else if andB (color-eq (board-get b v) c) (list-any-word (λ u → gg-adj g u v) m)
+        then cons v acc
+        else acc
+  in comp-step-go g b c m k (%wadd v #1) acc'
+
+comp-step : GoGraph → GoBoard → GoColor → GoMask → GoMask
+comp-step g b c m = comp-step-go g b c m (toNat (gg-nV g)) #0 m
+
+-- Exact connected component (chain) of vertex v0 in G (diameter <= |V|):
+chain-of : GoGraph → GoBoard → Word → GoMask
+chain-of g b v0 =
+  iter-nat (toNat (gg-nV g)) (comp-step g b (board-get b v0)) (cons v0 nil)
+
+-- Exact liberty predicate: does mask m have at least one adjacent CEmpty vertex?
+mask-has-liberty : GoGraph → GoBoard → GoMask → Bool
+mask-has-liberty g b m =
+  list-any-word (λ u →
+    word-any (toNat (gg-nV g)) (λ w → andB (gg-adj g u w) (color-eq (board-get b w) CEmpty))) m
+
+vertex-has-liberty : GoGraph → GoBoard → Word → Bool
+vertex-has-liberty g b v = mask-has-liberty g b (chain-of g b v)
+
+-- Simultaneous materialized clearing of all color-c chains with zero liberties (Rules 5 & 7):
+clear-color : GoGraph → GoColor → GoBoard → GoBoard
+clear-color g c b =
+  board-tabulate g (λ v →
+    if andB (color-eq (board-get b v) c) (not (vertex-has-liberty g b v))
+    then CEmpty
+    else board-get b v)
+
+-- ==================== 4. TROMP-TAYLOR CLEARING STEP, SUPERKO & TRANSITION (RULES 6–8) ====================
+
+data GoAction = APass | APlay (v : Word)
+
+-- Exact 3-stage Tromp-Taylor board update after player p plays at v:
+--   (1) place p's stone at v
+--   (2) clear all opponent chains with 0 liberties
+--   (3) clear all own chains with 0 liberties
+raw-board-after : GoGraph → GoBoard → GoPlayer → Word → GoBoard
+raw-board-after g b p v =
+  let b1 = board-set b v (player-color p)
+      b2 = clear-color g (player-color (opp-player p)) b1
+  in clear-color g (player-color p) b2
+
+-- Exact suicide test (true iff after opponent captures, placed stone's own chain has 0 liberties):
+is-suicide : GoGraph → GoBoard → GoPlayer → Word → Bool
+is-suicide g b p v =
+  let b1 = board-set b v (player-color p)
+      b2 = clear-color g (player-color (opp-player p)) b1
+  in not (vertex-has-liberty g b2 v)
+
+data GoState = mkGoState (board : GoBoard) (turn : GoPlayer) (passes : Nat) (history : List GoBoard)
+
+gs-board : GoState → GoBoard
+gs-board (mkGoState b _ _ _) = b
+
+gs-turn : GoState → GoPlayer
+gs-turn (mkGoState _ t _ _) = t
+
+gs-passes : GoState → Nat
+gs-passes (mkGoState _ _ ps _) = ps
+
+gs-history : GoState → List GoBoard
+gs-history (mkGoState _ _ _ h) = h
+
+init-state : GoGraph → GoState
+init-state g = mkGoState (board-empty g) PBlack zero nil
+
+-- Exact Positional Superko history membership check:
+in-history : GoBoard → List GoBoard → Bool
+in-history _ nil         = false
+in-history b (cons h hs) = if board-eq b h then true else in-history b hs
+
+-- Exact 2-consecutive-pass termination predicate (Rule 8):
+nat-ge2 : Nat → Bool
+nat-ge2 zero          = false
+nat-ge2 (suc zero)    = false
+nat-ge2 (suc (suc _)) = true
+
+go-terminal : GoState → Bool
+go-terminal st = nat-ge2 (gs-passes st)
+
+-- Exact Tromp-Taylor legality (empty intersection + Positional Superko; forbids single-stone suicide automatically):
+go-legal-tt : GoGraph → GoState → GoAction → Bool
+go-legal-tt _ st APass = not (go-terminal st)
+go-legal-tt g st (APlay v) =
+  if go-terminal st then false
+  else if andB (%wlt v (gg-nV g)) (color-eq (board-get (gs-board st) v) CEmpty) then
+    let b3 = raw-board-after g (gs-board st) (gs-turn st) v
+    in andB (not (board-eq b3 (gs-board st)))
+            (not (in-history b3 (gs-history st)))
+  else false
+
+-- Standard no-suicide variant legality (Tromp-Taylor legality + forbids multi-stone suicide):
+go-legal-nosuicide : GoGraph → GoState → GoAction → Bool
+go-legal-nosuicide g st APass = go-legal-tt g st APass
+go-legal-nosuicide g st (APlay v) =
+  andB (go-legal-tt g st (APlay v))
+       (not (is-suicide g (gs-board st) (gs-turn st) v))
+
+-- Exact deterministic transition function T : GoState × GoAction → GoState:
+go-step : GoGraph → GoState → GoAction → GoState
+go-step _ st APass =
+  mkGoState (gs-board st) (opp-player (gs-turn st)) (suc (gs-passes st)) (gs-history st)
+go-step g st (APlay v) =
+  let bNext = raw-board-after g (gs-board st) (gs-turn st) v
+  in mkGoState bNext (opp-player (gs-turn st)) zero (cons (gs-board st) (gs-history st))
+
+-- Formal legal transition relation:
+GoTransition : GoGraph → GoState → GoAction → GoState → Type
+GoTransition g st act st' =
+  (PathP (λ _ → Bool) (go-legal-tt g st act) true) ×
+  (PathP (λ _ → GoState) st' (go-step g st act))
+
+-- ==================== 5. EXACT TROMP-TAYLOR AREA SCORING & OUTCOME (RULES 9–10) ====================
+
+-- True iff empty vertex v0 reaches at least one stone of color c through empty intersections:
+reaches-color : GoGraph → GoBoard → GoColor → Word → Bool
+reaches-color g b c v0 =
+  let em = iter-nat (toNat (gg-nV g)) (comp-step g b CEmpty) (cons v0 nil)
+  in list-any-word (λ u →
+       word-any (toNat (gg-nV g)) (λ w → andB (gg-adj g u w) (color-eq (board-get b w) c))) em
+
+-- Exact Tromp-Taylor per-intersection owner:
+tt-owner : GoGraph → GoBoard → Word → GoColor
+tt-owner g b v =
+  case board-get b v of
+    CBlack → CBlack
+    CWhite → CWhite
+    CEmpty →
+      let rb = reaches-color g b CBlack v
+          rw = reaches-color g b CWhite v
+      in if andB rb (not rw) then CBlack
+         else if andB rw (not rb) then CWhite
+         else CEmpty
+
+-- Exact area score of color c (stones + strictly enclosed empty intersections):
+tt-area : GoGraph → GoBoard → GoColor → Nat
+tt-area g b c = word-count (toNat (gg-nV g)) (λ v → color-eq (tt-owner g b v) c)
+
+double-nat : Nat → Nat
+double-nat zero    = zero
+double-nat (suc n) = suc (suc (double-nat n))
+
+-- Exact doubled integer score = 2 * (area(Black) - area(White)) - komi2x (exact half-integer komi, zero floats):
+tt-score-2x : GoGraph → GoBoard → Int → Int
+tt-score-2x g b komi2x =
+  subZ (subZ (pos (double-nat (tt-area g b CBlack)))
+             (pos (double-nat (tt-area g b CWhite))))
+       komi2x
+
+data GoOutcome = OBlackWins | OWhiteWins | ODraw
+
+outcome-eq : GoOutcome → GoOutcome → Bool
+outcome-eq OBlackWins OBlackWins = true
+outcome-eq OWhiteWins OWhiteWins = true
+outcome-eq ODraw      ODraw      = true
+outcome-eq _          _          = false
+
+player-outcome : GoPlayer → GoOutcome
+player-outcome PBlack = OBlackWins
+player-outcome PWhite = OWhiteWins
+
+int-sign-outcome : Int → GoOutcome
+int-sign-outcome (pos zero)    = ODraw
+int-sign-outcome (pos (suc _)) = OBlackWins
+int-sign-outcome (negsuc _)    = OWhiteWins
+
+go-outcome : GoGraph → GoBoard → Int → GoOutcome
+go-outcome g b komi2x = int-sign-outcome (tt-score-2x g b komi2x)
+
+-- ==================== 6. EXACT D4 DIHEDRAL SYMMETRY GROUP ON N×N BOARDS ====================
+
+-- sym in 0..7: bit 0 = vertical flip, bit 1 = horizontal flip, bit 2 = transpose
+d4-vertex : Word → Word → Word → Word
+d4-vertex n sym v =
+  let r0 = %wdiv v n
+      c0 = %wmod v n
+      nm1 = %wsub n #1
+      r1 = if %weq (%wand sym #1) #1 then %wsub nm1 r0 else r0
+      c1 = if %weq (%wand sym #2) #2 then %wsub nm1 c0 else c0
+      r2 = if %weq (%wand sym #4) #4 then c1 else r1
+      c2 = if %weq (%wand sym #4) #4 then r1 else c1
+  in %wadd (%wmul r2 n) c2
+
+d4-board : Word → Word → GoBoard → GoBoard
+d4-board n sym b = board-tabulate (go-grid n) (λ v → board-get b (d4-vertex n sym v))
+
+-- ==================== 7. FORMAL GAME OBJECT, UNBOUNDED `ForceWin` & `Warrants` ====================
+
+data GoGame = mkGoGame (graph : GoGraph) (komi2x : Int)
+
+gm-graph : GoGame → GoGraph
+gm-graph (mkGoGame g _) = g
+
+gm-komi2x : GoGame → Int
+gm-komi2x (mkGoGame _ k) = k
+
+nat15 : Nat
+nat15 = toNat #15
+
+go-9x9 : GoGame
+go-9x9 = mkGoGame (go-grid #9) (pos nat15)
+
+go-19x19 : GoGame
+go-19x19 = mkGoGame (go-grid #19) (pos nat15)
+
+-- Exact, parameter-free, unbounded constructive game-theoretic winning strategy for `who` from `st`:
+-- Strictly positive strategy tree + structural validity predicate over legal transitions (0 depth caps!).
+data Strategy = st-term | st-play (act : GoAction) (sub : Strategy) | st-branch (f : GoAction → Strategy)
+
+ValidWin : GoGame → GoPlayer → GoState → Strategy → Type
+ValidWin gm who st st-term =
+  (go-terminal st ≡ true) ×
+  (go-outcome (gm-graph gm) (gs-board st) (gm-komi2x gm) ≡ player-outcome who)
+ValidWin gm who st (st-play act sub) =
+  (go-terminal st ≡ false) ×
+  ((gs-turn st ≡ who) ×
+  ((go-legal-tt (gm-graph gm) st act ≡ true) ×
+   ValidWin gm who (go-step (gm-graph gm) st act) sub))
+ValidWin gm who st (st-branch f) =
+  (go-terminal st ≡ false) ×
+  ((gs-turn st ≡ opp-player who) ×
+   ((act : GoAction) → go-legal-tt (gm-graph gm) st act ≡ true →
+     ValidWin gm who (go-step (gm-graph gm) st act) (f act)))
+
+ForceWin : GoGame → GoPlayer → GoState → Type
+ForceWin gm who st = (tr : Strategy) × ValidWin gm who st tr
+
+-- Exact connection to `lib/observation.hypercubical` (`Warrants` refinement preserves game-theoretic truth):
+go-thm-warrants-forcewin :
+  {O O' : Type} →
+  (gm : GoGame) →
+  (who : GoPlayer) →
+  (o' : GoState → O') →
+  (g : O' → O) →
+  (y' : O') →
+  Warrants (λ s → g (o' s)) (g y') (ForceWin gm who) →
+  Warrants o' y' (ForceWin gm who)
+go-thm-warrants-forcewin gm who o' g y' w = warrants-refine o' g y' (ForceWin gm who) w
+
+-- ==================== 8. KERNEL-CHECKED (`refl`) RULE VERIFICATION SUITE ====================
+
+-- 3×3 board indices:
+--   0 1 2
+--   3 4 5
+--   6 7 8
+g3 : GoGraph
+g3 = go-grid #3
+
+-- Helper board: Black at 1, 3, 5; White at center 4 (1 liberty left at 7):
+b3-pre-cap : GoBoard
+b3-pre-cap =
+  board-set (board-set (board-set (board-set (board-empty g3) #1 CBlack) #3 CBlack) #5 CBlack) #4 CWhite
+
+st3-pre-cap : GoState
+st3-pre-cap = mkGoState b3-pre-cap PBlack zero nil
+
+-- 1. Capture theorem: Black plays #7 -> White stone at #4 is captured (CEmpty), Black at #7 survives:
+go-thm-capture-3x3-cleared :
+  board-get (gs-board (go-step g3 st3-pre-cap (APlay #7))) #4 ≡ CEmpty
+go-thm-capture-3x3-cleared = refl
+
+go-thm-capture-3x3-stone :
+  board-get (gs-board (go-step g3 st3-pre-cap (APlay #7))) #7 ≡ CBlack
+go-thm-capture-3x3-stone = refl
+
+-- 2. Single-stone suicide theorem: White playing into #4 (surrounded on 1, 3, 5, 7) is illegal by Positional Superko:
+st3-post-cap : GoState
+st3-post-cap = go-step g3 st3-pre-cap (APlay #7)
+
+go-thm-single-suicide-illegal :
+  go-legal-tt g3 st3-post-cap (APlay #4) ≡ false
+go-thm-single-suicide-illegal = refl
+
+-- 3. Positional Superko (Ko) theorem on 3×3:
+--    row0: . B W  (0=E, 1=B, 2=W)
+--    row1: B W .  (3=B, 4=W, 5=E)
+--    row2: . B W  (6=E, 7=B, 8=W)
+--    Black plays #5 capturing W@#4; immediate White recapture at #4 recreates b3-ko -> illegal!
+b3-ko : GoBoard
+b3-ko =
+  board-set (board-set (board-set
+    (board-set (board-set (board-set (board-empty g3) #1 CBlack) #3 CBlack) #7 CBlack)
+    #2 CWhite) #4 CWhite) #8 CWhite
+
+st3-ko-pre : GoState
+st3-ko-pre = mkGoState b3-ko PBlack zero nil
+
+st3-ko-post : GoState
+st3-ko-post = go-step g3 st3-ko-pre (APlay #5)
+
+go-thm-ko-capture-ok :
+  go-legal-tt g3 st3-ko-pre (APlay #5) ≡ true
+go-thm-ko-capture-ok = refl
+
+go-thm-ko-recapture-illegal :
+  go-legal-tt g3 st3-ko-post (APlay #4) ≡ false
+go-thm-ko-recapture-illegal = refl
+
+-- 4. Two-consecutive-pass termination theorem:
+go-thm-two-pass-terminates :
+  go-terminal (go-step g3 (go-step g3 (init-state g3) APass) APass) ≡ true
+go-thm-two-pass-terminates = refl
+
+go-thm-one-pass-not-terminal :
+  go-terminal (go-step g3 (init-state g3) APass) ≡ false
+go-thm-one-pass-not-terminal = refl
+
+-- 5. Exact Tromp-Taylor Area Scoring theorem on 3×3:
+--    row0: . B .  (0=E -> strictly Black! 1=B, 2=E -> dame)
+--    row1: B . W  (3=B, 4=E -> dame, 5=W)
+--    row2: . W .  (6=E -> dame, 7=W, 8=E -> strictly White!)
+--    Expected areas: Black = 3, White = 3, Dame = 3.
+b3-area : GoBoard
+b3-area =
+  board-set (board-set (board-set (board-set (board-empty g3) #1 CBlack) #3 CBlack) #5 CWhite) #7 CWhite
+
+go-thm-tt-owner-black-eye : tt-owner g3 b3-area #0 ≡ CBlack
+go-thm-tt-owner-black-eye = refl
+
+go-thm-tt-owner-white-eye : tt-owner g3 b3-area #8 ≡ CWhite
+go-thm-tt-owner-white-eye = refl
+
+go-thm-tt-owner-dame : tt-owner g3 b3-area #4 ≡ CEmpty
+go-thm-tt-owner-dame = refl
+
+go-thm-tt-area-black-3 : tt-area g3 b3-area CBlack ≡ suc (suc (suc zero))
+go-thm-tt-area-black-3 = refl
+
+go-thm-tt-area-white-3 : tt-area g3 b3-area CWhite ≡ suc (suc (suc zero))
+go-thm-tt-area-white-3 = refl
+
+go-thm-tt-outcome-komi-half :
+  go-outcome g3 b3-area (pos (suc zero)) ≡ OWhiteWins
+go-thm-tt-outcome-komi-half = refl
+
+-- 6. D4 symmetry on 9×9 grid: 4 consecutive 90-degree rotations (sym = #5) = identity & preserves adjacency:
+rot90-9 : Word → Word
+rot90-9 v = d4-vertex #9 #5 v
+
+go-thm-d4-rot4-9x9 : rot90-9 (rot90-9 (rot90-9 (rot90-9 #19))) ≡ #19
+go-thm-d4-rot4-9x9 = refl
+
+go-thm-d4-preserves-adj-9x9 :
+  grid-adj #9 (rot90-9 #19) (rot90-9 #20) ≡ grid-adj #9 #19 #20
+go-thm-d4-preserves-adj-9x9 = refl
+
+-- 7. Constructive kernel proof of exact game-theoretic value on 1×1 Go (komi = +0.5 => komi2x = +1):
+g1 : GoGraph
+g1 = go-grid #1
+
+go-1x1 : GoGame
+go-1x1 = mkGoGame g1 (pos (suc zero))
+
+go-thm-1x1-play-illegal : go-legal-tt g1 (init-state g1) (APlay #0) ≡ false
+go-thm-1x1-play-illegal = refl
+
+go-thm-1x1-white-after-bpass :
+  ForceWin go-1x1 PWhite (go-step g1 (init-state g1) APass)
+go-thm-1x1-white-after-bpass =
+  (st-play APass st-term , (refl , (refl , (refl , (refl , refl)))))
+
+#safe player-color
+#safe opp-player
+#safe go-thm-opp-invol
+#safe grid-adj
+#safe go-grid
+#safe board-eq
+#safe chain-of
+#safe mask-has-liberty
+#safe clear-color
+#safe raw-board-after
+#safe is-suicide
+#safe go-legal-tt
+#safe go-legal-nosuicide
+#safe go-step
+#safe tt-owner
+#safe tt-area
+#safe tt-score-2x
+#safe go-outcome
+#safe d4-vertex
+#safe d4-board
+#safe go-9x9
+#safe go-19x19
+#safe go-thm-warrants-forcewin
+#safe go-thm-capture-3x3-cleared
+#safe go-thm-capture-3x3-stone
+#safe go-thm-single-suicide-illegal
+#safe go-thm-ko-capture-ok
+#safe go-thm-ko-recapture-illegal
+#safe go-thm-two-pass-terminates
+#safe go-thm-one-pass-not-terminal
+#safe go-thm-tt-owner-black-eye
+#safe go-thm-tt-owner-white-eye
+#safe go-thm-tt-owner-dame
+#safe go-thm-tt-area-black-3
+#safe go-thm-tt-area-white-3
+#safe go-thm-tt-outcome-komi-half
+#safe go-thm-d4-rot4-9x9
+#safe go-thm-d4-preserves-adj-9x9
+#safe go-thm-1x1-play-illegal
+#safe go-thm-1x1-white-after-bpass
