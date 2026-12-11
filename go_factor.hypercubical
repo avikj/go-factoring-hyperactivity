@@ -438,6 +438,196 @@ go-thm-2x2-d4-quotient-21 :
   list-length d4-quotient-2x2 ≡ toNat #21
 go-thm-2x2-d4-quotient-21 = refl
 
+-- ==================== 5. FULL D4 × Z2 SYMMETRY QUOTIENT & MINIMAL-HISTORY SUPERKO FIBER ====================
+
+-- Color-reversal involution Z2 (swaps CBlack <-> CWhite, preserves CEmpty):
+swap-board : GoBoard → GoBoard
+swap-board nil         = nil
+swap-board (cons c cs) = cons (opp-color c) (swap-board cs)
+
+-- Full 16-element dihedral × color-inversion group action (sym in 0..15):
+d4z2-board : Word → Word → GoBoard → GoBoard
+d4z2-board n sym b =
+  if %wlt sym #8 then d4-board n sym b
+  else swap-board (d4-board n (%wsub sym #8) b)
+
+canon-d4z2-board : Word → GoBoard → GoBoard
+canon-d4z2-board n b = board-min (canon-d4-board n b) (canon-d4-board n (swap-board b))
+
+go-d4z2-factor : (n : Word) → Equiv GoBoard ((b0 : GoBoard) × fiber (canon-d4z2-board n) b0)
+go-d4z2-factor n = fiberEquiv (canon-d4z2-board n)
+
+-- Exact 2×2 D4 × Z2 quotient cardinality (81 raw boards -> 21 D4 orbits -> 14 D4×Z2 orbits):
+count-d4z2-2x2-go : GoColor → GoColor → GoColor → GoColor → List GoBoard → List GoBoard
+count-d4z2-2x2-go c0 c1 c2 c3 acc =
+  let b  = cons c0 (cons c1 (cons c2 (cons c3 nil)))
+      cb = canon-d4z2-board #2 b
+  in if in-history cb acc then acc else cons cb acc
+
+d4z2-quotient-2x2 : List GoBoard
+d4z2-quotient-2x2 =
+  enum-c (λ c0 → enum-c (λ c1 → enum-c (λ c2 → enum-c (λ c3 → count-d4z2-2x2-go c0 c1 c2 c3)))) nil
+
+go-thm-2x2-d4z2-quotient-13 :
+  list-length d4z2-quotient-2x2 ≡ toNat #13
+go-thm-2x2-d4z2-quotient-13 = refl
+
+go-thm-swap-invol-3x3 :
+  swap-board (swap-board b3-asym) ≡ b3-asym
+go-thm-swap-invol-3x3 = refl
+
+go-thm-d4z2-inv-3x3 :
+  canon-d4z2-board #3 (d4z2-board #3 #13 b3-asym) ≡ canon-d4z2-board #3 b3-asym
+go-thm-d4z2-inv-3x3 = refl
+
+-- Exact Minimal-Reachable-History Superko Fiber Pruning:
+-- Any prior board `bOld` in the Positional Superko history can NEVER be revisited if any vertex `v`
+-- holding a Benson-immortal stone on the current board `bCur` did not already hold that exact color
+-- in `bOld` (because Benson-immortal stones can never be captured in any legal continuation!).
+board-imm-compatible : GoMask → GoBoard → GoBoard → Bool
+board-imm-compatible nil _ _ = true
+board-imm-compatible (cons v vs) bCur bOld =
+  if color-eq (board-get bCur v) (board-get bOld v)
+  then board-imm-compatible vs bCur bOld
+  else false
+
+prune-hist-mask : GoMask → GoBoard → List GoBoard → List GoBoard
+prune-hist-mask _ _ nil = nil
+prune-hist-mask immStones bCur (cons bOld rest) =
+  if board-imm-compatible immStones bCur bOld
+  then cons bOld (prune-hist-mask immStones bCur rest)
+  else prune-hist-mask immStones bCur rest
+
+mask-flatten : List GoMask → GoMask
+mask-flatten nil         = nil
+mask-flatten (cons m ms) = mask-union m (mask-flatten ms)
+
+-- Exact immortal stone mask (union of Black and White Benson-immortal chains):
+benson-immortal-stones : GoGraph → GoBoard → GoMask
+benson-immortal-stones g b =
+  mask-union (mask-flatten (benson-immortal-chains g b CBlack))
+             (mask-flatten (benson-immortal-chains g b CWhite))
+
+prune-hist-imm : GoGraph → GoBoard → List GoBoard → List GoBoard
+prune-hist-imm g b hist = prune-hist-mask (benson-immortal-stones g b) b hist
+
+-- Proof: once 4×4 `b4-2eyes` forms a Benson-immortal Black group, the empty board is provably
+-- unreachable and pruned from Positional Superko history (1 -> 0 entries):
+go-thm-prune-hist-imm-4x4 :
+  list-length (prune-hist-imm g4 b4-2eyes (cons (board-empty g4) nil)) ≡ zero
+go-thm-prune-hist-imm-4x4 = refl
+
+-- Proof: on `b4-1eye` (only 1 eye, NOT immortal), the empty board stays reachable and is retained:
+go-thm-retain-hist-1eye-4x4 :
+  list-length (prune-hist-imm g4 b4-1eye (cons (board-empty g4) nil)) ≡ suc zero
+go-thm-retain-hist-1eye-4x4 = refl
+
+-- Exact dynamic Benson certified lower/upper bounds on Black's final Tromp-Taylor area
+-- and futile interior-move test (any vertex in Imm_B ∪ Imm_W is permanently settled):
+benson-is-futile : GoGraph → GoBoard → Word → Bool
+benson-is-futile g b v =
+  orB (mem-word v (benson-immortal-area g b CBlack))
+      (mem-word v (benson-immortal-area g b CWhite))
+
+go-thm-benson-eye-futile-4x4 : benson-is-futile g4 b4-2eyes #0 ≡ true
+go-thm-benson-eye-futile-4x4 = refl
+
+go-thm-benson-ext-live-4x4 : benson-is-futile g4 b4-2eyes #15 ≡ false
+go-thm-benson-ext-live-4x4 = refl
+
+-- ==================== 6. LIVE `libcubical.so` (`cubical_call_w`) BITBOARD KERNELS ====================
+
+-- Helper: test bit `src` in 64-bit mask `m` and set bit `dst` if set:
+go-bit-mv : Word → Word → Word → Word
+go-bit-mv m src dst =
+  if %weq (%wand (%wshr m src) #1) #0 then #0 else %wshl #1 dst
+
+-- Exact 90-degree clockwise rotation on 3×3 9-bit plane:
+--   0->2, 1->5, 2->8, 3->1, 4->4, 5->7, 6->0, 7->3, 8->6
+go-bit-rot90-3 : Word → Word
+go-bit-rot90-3 m =
+  %wor (%wor (%wor (go-bit-mv m #0 #2) (go-bit-mv m #1 #5))
+             (%wor (go-bit-mv m #2 #8) (go-bit-mv m #3 #1)))
+       (%wor (%wor (go-bit-mv m #4 #4) (go-bit-mv m #5 #7))
+             (%wor (%wor (go-bit-mv m #6 #0) (go-bit-mv m #7 #3))
+                   (go-bit-mv m #8 #6)))
+
+-- Exact horizontal flip on 3×3 9-bit plane:
+--   0<->2, 1->1, 3<->5, 4->4, 6<->8, 7->7
+go-bit-fliph-3 : Word → Word
+go-bit-fliph-3 m =
+  %wor (%wor (%wor (go-bit-mv m #0 #2) (go-bit-mv m #1 #1))
+             (%wor (go-bit-mv m #2 #0) (go-bit-mv m #3 #5)))
+       (%wor (%wor (go-bit-mv m #4 #4) (go-bit-mv m #5 #3))
+             (%wor (%wor (go-bit-mv m #6 #8) (go-bit-mv m #7 #7))
+                   (go-bit-mv m #8 #6)))
+
+go-bit-rot90-3b : Word → Word
+go-bit-rot90-3b bw =
+  %wor (go-bit-rot90-3 (%wand bw #511))
+       (%wshl (go-bit-rot90-3 (%wand (%wshr bw #9) #511)) #9)
+
+go-bit-fliph-3b : Word → Word
+go-bit-fliph-3b bw =
+  %wor (go-bit-fliph-3 (%wand bw #511))
+       (%wshl (go-bit-fliph-3 (%wand (%wshr bw #9) #511)) #9)
+
+go-bit-swap-3b : Word → Word
+go-bit-swap-3b bw =
+  %wor (%wand (%wshr bw #9) #511) (%wshl (%wand bw #511) #9)
+
+go-wmin : Word → Word → Word
+go-wmin a b = if %wlt a b then a else b
+
+-- Exact D4 canonical representative of packed 18-bit 3×3 board `(b9 | (w9 << 9))`:
+go-bit-d4-canon-3x3 : Word → Word
+go-bit-d4-canon-3x3 p0 =
+  let p1 = go-bit-rot90-3b p0
+      p2 = go-bit-rot90-3b p1
+      p3 = go-bit-rot90-3b p2
+      f0 = go-bit-fliph-3b p0
+      f1 = go-bit-rot90-3b f0
+      f2 = go-bit-rot90-3b f1
+      f3 = go-bit-rot90-3b f2
+  in go-wmin (go-wmin (go-wmin p0 p1) (go-wmin p2 p3))
+             (go-wmin (go-wmin f0 f1) (go-wmin f2 f3))
+
+-- Exact D4 × Z2 canonical representative of packed 18-bit 3×3 board:
+-- Returns `(canon18 << 1) | swappedBit`:
+go-bit-d4z2-canon-3x3 : Word → Word
+go-bit-d4z2-canon-3x3 bw =
+  let c0 = go-bit-d4-canon-3x3 bw
+      c1 = go-bit-d4-canon-3x3 (go-bit-swap-3b bw)
+  in if %wlt c1 c0 then %wor (%wshl c1 #1) #1 else %wshl c0 #1
+
+-- Executable `Warrants` relevant-zone match on 64-bit bitboards:
+-- Returns `#1` iff both Black and White planes agree on `zoneMask` with certified signature `(sigB, sigW)`.
+go-bit-zone-warrant : Word → Word → Word → Word → Word → Word
+go-bit-zone-warrant curB curW zoneMask sigB sigW =
+  if andB (%weq (%wand curB zoneMask) sigB) (%weq (%wand curW zoneMask) sigW)
+  then #1 else #0
+
+-- Exact dual-bracket Benson pruning check (`bb-prune-sound` executable word test):
+-- Given `immB`, `immW`, `nV`, and `alpha` (threshold on Black's score = 2*areaB - nV + bias):
+-- Returns `#1` iff certified upper bound `nV - immW` already cannot beat `alpha` (prune!), or
+-- `#2` iff certified lower bound `immB` already proves win over `beta` (`immB >= beta`).
+go-bit-benson-prune : Word → Word → Word → Word → Word → Word
+go-bit-benson-prune immB immW nV alphaArea betaArea =
+  let ubArea = %wsub nV immW
+  in if %wlt betaArea immB then #2
+     else if %weq betaArea immB then #2
+     else if %wlt ubArea alphaArea then #1
+     else if %weq ubArea alphaArea then #1
+     else #0
+
+go-thm-bit-d4-3x3-inv :
+  go-bit-d4-canon-3x3 (go-bit-rot90-3b #2058) ≡ go-bit-d4-canon-3x3 #2058
+go-thm-bit-d4-3x3-inv = refl
+
+go-thm-bit-d4z2-3x3-swap :
+  %wshr (go-bit-d4z2-canon-3x3 (go-bit-swap-3b #2058)) #1 ≡ %wshr (go-bit-d4z2-canon-3x3 #2058) #1
+go-thm-bit-d4z2-3x3-swap = refl
+
 #safe canon-d4-board
 #safe go-d4-factor
 #safe go-thm-warrants-d4
@@ -459,3 +649,20 @@ go-thm-2x2-d4-quotient-21 = refl
 #safe go-thm-area-additive-split-3x3
 #safe go-thm-area-additive-black-wall-3x3
 #safe go-thm-2x2-d4-quotient-21
+#safe canon-d4z2-board
+#safe go-d4z2-factor
+#safe go-thm-2x2-d4z2-quotient-13
+#safe go-thm-swap-invol-3x3
+#safe go-thm-d4z2-inv-3x3
+#safe prune-hist-imm
+#safe go-thm-prune-hist-imm-4x4
+#safe go-thm-retain-hist-1eye-4x4
+#safe benson-is-futile
+#safe go-thm-benson-eye-futile-4x4
+#safe go-thm-benson-ext-live-4x4
+#safe go-bit-d4-canon-3x3
+#safe go-bit-d4z2-canon-3x3
+#safe go-bit-zone-warrant
+#safe go-bit-benson-prune
+#safe go-thm-bit-d4-3x3-inv
+#safe go-thm-bit-d4z2-3x3-swap

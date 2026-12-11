@@ -1,0 +1,268 @@
+{
+  "verify_kernel": {
+    "rc": 0,
+    "live_calls": 771,
+    "mismatches": 0,
+    "wall_s": 6.748
+  },
+  "exact_solve": [
+    {
+      "W": 2,
+      "H": 2,
+      "nosuicide": 0,
+      "raw_output": [
+        "SOLVE 2x2 UNFACTORED: value=+1 best_mv=0 (0,0) nodes=1265 tt_hits=11 time=0.0056s",
+        "SOLVE 2x2 FACTORED:   value=+1 best_mv=0 (0,0) nodes=280 btt_hits=28 tt_hits=0 benson_cuts=7 hist_pruned=0 time=0.0008s"
+      ],
+      "unfactored": "SOLVE 2x2 UNFACTORED: value=+1 best_mv=0 (0,0) nodes=1265 tt_hits=11 time=0.0056s",
+      "factored": "SOLVE 2x2 FACTORED:   value=+1 best_mv=0 (0,0) nodes=280 btt_hits=28 tt_hits=0 benson_cuts=7 hist_pruned=0 time=0.0008s"
+    },
+    {
+      "W": 2,
+      "H": 3,
+      "nosuicide": 0,
+      "raw_output": [
+        "SOLVE 2x3 UNFACTORED: TIMEOUT (>12.03s, nodes=20381696)",
+        "SOLVE 2x3 FACTORED:   value=+0 best_mv=64 (-1,-1) nodes=2368 btt_hits=516 tt_hits=0 benson_cuts=172 hist_pruned=0 time=0.0025s"
+      ],
+      "unfactored": "SOLVE 2x3 UNFACTORED: TIMEOUT (>12.03s, nodes=20381696)",
+      "factored": "SOLVE 2x3 FACTORED:   value=+0 best_mv=64 (-1,-1) nodes=2368 btt_hits=516 tt_hits=0 benson_cuts=172 hist_pruned=0 time=0.0025s"
+    },
+    {
+      "W": 3,
+      "H": 3,
+      "nosuicide": 0,
+      "raw_output": [
+        "SOLVE 3x3 UNFACTORED: TIMEOUT (>12.08s, nodes=4718592)",
+        "SOLVE 3x3 FACTORED:   value=+9 best_mv=4 (1,1) nodes=99987 btt_hits=44357 tt_hits=0 benson_cuts=2631 hist_pruned=0 time=0.0578s"
+      ],
+      "unfactored": "SOLVE 3x3 UNFACTORED: TIMEOUT (>12.08s, nodes=4718592)",
+      "factored": "SOLVE 3x3 FACTORED:   value=+9 best_mv=4 (1,1) nodes=99987 btt_hits=44357 tt_hits=0 benson_cuts=2631 hist_pruned=0 time=0.0578s"
+    },
+    {
+      "W": 3,
+      "H": 3,
+      "nosuicide": 1,
+      "raw_output": [
+        "SOLVE 3x3 FACTORED:   value=+9 best_mv=4 (1,1) nodes=56003 btt_hits=23188 tt_hits=0 benson_cuts=2363 hist_pruned=0 time=0.0400s"
+      ],
+      "factored": "SOLVE 3x3 FACTORED:   value=+9 best_mv=4 (1,1) nodes=56003 btt_hits=23188 tt_hits=0 benson_cuts=2363 hist_pruned=0 time=0.0400s"
+    },
+    {
+      "W": 2,
+      "H": 4,
+      "nosuicide": 0,
+      "raw_output": [
+        "SOLVE 2x4 UNFACTORED: TIMEOUT (>12.06s, nodes=6946816)",
+        "SOLVE 2x4 FACTORED:   value=+8 best_mv=2 (1,0) nodes=11080 btt_hits=3365 tt_hits=0 benson_cuts=1381 hist_pruned=0 time=0.0113s"
+      ],
+      "unfactored": "SOLVE 2x4 UNFACTORED: TIMEOUT (>12.06s, nodes=6946816)",
+      "factored": "SOLVE 2x4 FACTORED:   value=+8 best_mv=2 (1,0) nodes=11080 btt_hits=3365 tt_hits=0 benson_cuts=1381 hist_pruned=0 time=0.0113s"
+    },
+    {
+      "W": 2,
+      "H": 5,
+      "nosuicide": 0,
+      "raw_output": [
+        "SOLVE 2x5 FACTORED:   value=+10 best_mv=2 (1,0) nodes=235656 btt_hits=103407 tt_hits=0 benson_cuts=19396 hist_pruned=7116 time=0.3388s"
+      ],
+      "factored": "SOLVE 2x5 FACTORED:   value=+10 best_mv=2 (1,0) nodes=235656 btt_hits=103407 tt_hits=0 benson_cuts=19396 hist_pruned=7116 time=0.3388s"
+    }
+  ],
+  "endgame": {
+    "rc": 0,
+    "lines": [
+      "=== Exact Multi-Region Combinatorial Endgame & Decomposition Search Suite ===",
+      "Cut-elimination check: bloated {4,2,{5|-2}|0,3} -> id=12 == gote4 id=12 (match=1), mean=2.00 temp=2.00",
+      "Extracted 2-cell Go corridor Conway game: id=26 ls=1.00 rs=-1.00 mean=0.00 temp=1.00",
+      "4-region (gote+sente)      | val=+10.00 (exact=1) | raw_nodes=        45 (0.0000s) | factored_nodes=    15 (0.00000s) | speedup=3.0x",
+      "6-region (Berlekamp mix)   | val=+16.00 (exact=1) | raw_nodes=       709 (0.0000s) | factored_nodes=    68 (0.00002s) | speedup=10.4x",
+      "8-region (9x9 split)       | val=+20.00 (exact=1) | raw_nodes=     27810 (0.0007s) | factored_nodes=   184 (0.00003s) | speedup=151.1x",
+      "10-region (19x19 endgame)  | val=+21.00 (exact=1) | raw_nodes=    953599 (0.0284s) | factored_nodes=   332 (0.00007s) | speedup=2872.3x",
+      "12-region (19x19 deep)     | val=+23.00 | raw_nodes=  >10^9 (intractable) | factored_nodes=  1053 (0.00021s)",
+      "16-region (19x19 full)     | val=+33.00 | raw_nodes=  >10^9 (intractable) | factored_nodes=  3103 (0.00062s)"
+    ]
+  },
+  "tsumego": {
+    "rc": 0,
+    "lines": [
+      "=== Exact df-pn Life-and-Death Tsumego Suite (Unfactored vs Factored Warrants+Benson) ===",
+      "Straight-3 corner (B to live)  | res=ALIVE (agree=1) | unfact_nodes=       4 (0.0000s) | fact_nodes=     1 (0.0000s) | benson=1 warrants=0 | speedup=4.0x",
+      "Straight-3 corner (W to kill)  | res=DEAD  (agree=1) | unfact_nodes=      23 (0.0000s) | fact_nodes=    11 (0.0000s) | benson=3 warrants=17 | speedup=2.1x",
+      "Bent-4 corner (B to live)      | res=ALIVE (agree=1) | unfact_nodes=      16 (0.0000s) | fact_nodes=     1 (0.0000s) | benson=1 warrants=0 | speedup=16.0x",
+      "Square-4 corner (W to kill)    | res=DEAD  (agree=1) | unfact_nodes=      36 (0.0000s) | fact_nodes=    35 (0.0001s) | benson=0 warrants=15 | speedup=1.0x",
+      "Bulky-5 corner (W to kill)     | res=DEAD  (agree=1) | unfact_nodes=     191 (0.0001s) | fact_nodes=    78 (0.0002s) | benson=19 warrants=84 | speedup=2.4x",
+      "Six-space corner (B to live)   | res=ALIVE (agree=1) | unfact_nodes=     166 (0.0001s) | fact_nodes=    13 (0.0000s) | benson=12 warrants=10 | speedup=12.8x",
+      "Corner 7-space (W attacks)     | res=ALIVE (agree=1) | unfact_nodes=     909 (0.0005s) | fact_nodes=    48 (0.0002s) | benson=16 warrants=59 | speedup=18.9x",
+      "Seven-space L-corner (B live)  | res=ALIVE (agree=1) | unfact_nodes=     266 (0.0001s) | fact_nodes=    16 (0.0001s) | benson=18 warrants=21 | speedup=16.6x"
+    ]
+  },
+  "bench9x9": {
+    "mode1": {
+      "rc": 0,
+      "lines": [
+        "=== Controlled 9x9 Ablation: Unfactored UCT vs Factored(mode=1) UCT (1200 sims/move, 10 games, komi 5.5) ===",
+        "  Game 1 (Factored=B): score=-26.5 -> UNFACTORED WIN",
+        "  Game 2 (Factored=W): score=-44.5 -> FACTORED WIN",
+        "  Game 3 (Factored=B): score=-10.5 -> UNFACTORED WIN",
+        "  Game 4 (Factored=W): score=-42.5 -> FACTORED WIN",
+        "  Game 5 (Factored=B): score=-1.5 -> UNFACTORED WIN",
+        "  Game 6 (Factored=W): score=-47.5 -> FACTORED WIN",
+        "  Game 7 (Factored=B): score=+50.5 -> FACTORED WIN",
+        "  Game 8 (Factored=W): score=-54.5 -> FACTORED WIN",
+        "  Game 9 (Factored=B): score=+40.5 -> FACTORED WIN",
+        "  Game 10 (Factored=W): score=+8.5 -> UNFACTORED WIN",
+        "RESULT: Factored(mode=1) UCT won 6 / 10 games (60.0%) | DAG symmetry/TT hits=12933 | Benson cutoffs=120513 | time: unfact=32.87s fact=22.40s"
+      ],
+      "wall_s": 55.28
+    },
+    "mode2": {
+      "rc": 0,
+      "lines": [
+        "=== Controlled 9x9 Ablation: Unfactored UCT vs Factored(mode=2) UCT (1200 sims/move, 10 games, komi 5.5) ===",
+        "  Game 1 (Factored=B): score=+42.5 -> FACTORED WIN",
+        "  Game 2 (Factored=W): score=+75.5 -> UNFACTORED WIN",
+        "  Game 3 (Factored=B): score=+41.5 -> FACTORED WIN",
+        "  Game 4 (Factored=W): score=+0.5 -> UNFACTORED WIN",
+        "  Game 5 (Factored=B): score=+53.5 -> FACTORED WIN",
+        "  Game 6 (Factored=W): score=-68.5 -> FACTORED WIN",
+        "  Game 7 (Factored=B): score=+48.5 -> FACTORED WIN",
+        "  Game 8 (Factored=W): score=-41.5 -> FACTORED WIN",
+        "  Game 9 (Factored=B): score=+21.5 -> FACTORED WIN",
+        "  Game 10 (Factored=W): score=-2.5 -> FACTORED WIN",
+        "RESULT: Factored(mode=2) UCT won 8 / 10 games (80.0%) | DAG symmetry/TT hits=10097 | Benson cutoffs=172767 | time: unfact=34.28s fact=26.05s"
+      ],
+      "wall_s": 60.34
+    }
+  },
+  "gtp_matches": [
+    {
+      "black": "HX-Factored-Go",
+      "white": "GNU-Go-3.8-L10",
+      "plies": 97,
+      "score": "W+3.5",
+      "score_b": "W+3.5",
+      "score_w": "W+86.5",
+      "winner": "W"
+    },
+    {
+      "black": "GNU-Go-3.8-L10",
+      "white": "HX-Factored-Go",
+      "plies": 96,
+      "score": "B+75.5",
+      "score_b": "B+75.5",
+      "score_w": "W+1.5",
+      "winner": "B"
+    },
+    {
+      "black": "HX-Factored-Go",
+      "white": "Pachi-12.90",
+      "plies": 88,
+      "score": "W+32.5",
+      "score_b": "W+32.5",
+      "score_w": "W+86.5",
+      "winner": "W"
+    },
+    {
+      "black": "Pachi-12.90",
+      "white": "HX-Factored-Go",
+      "plies": 87,
+      "score": "B+75.5",
+      "score_b": "B+75.5",
+      "score_w": "B+36.5",
+      "winner": "B"
+    }
+  ],
+  "split9x9_endgame": {
+    "benson_settled_intersections": 57,
+    "live_intersections": 24,
+    "quadrants": {
+      "NW": {
+        "open": [
+          "A9",
+          "B9",
+          "B8"
+        ],
+        "left_stop": 2,
+        "right_stop": 0,
+        "mean": 1.0,
+        "temp": 1.0,
+        "optimal_B": [
+          "B9",
+          "B8"
+        ]
+      },
+      "NE": {
+        "open": [
+          "J9",
+          "H8",
+          "J8"
+        ],
+        "left_stop": 4,
+        "right_stop": 2,
+        "mean": 3.0,
+        "temp": 1.0,
+        "optimal_B": [
+          "J9",
+          "H8",
+          "J8"
+        ]
+      },
+      "SW": {
+        "open": [
+          "B2",
+          "B1"
+        ],
+        "left_stop": 0,
+        "right_stop": 0,
+        "mean": 0.0,
+        "temp": 0.0,
+        "optimal_B": [
+          "B2",
+          "B1"
+        ]
+      },
+      "SE": {
+        "open": [
+          "H1"
+        ],
+        "left_stop": 0,
+        "right_stop": -2,
+        "mean": -1.0,
+        "temp": 1.0,
+        "optimal_B": [
+          "H1"
+        ]
+      }
+    },
+    "hottest_quadrants": [
+      "NW",
+      "NE",
+      "SE"
+    ],
+    "decomp_wall_s": 0.0217,
+    "engines": [
+      {
+        "engine": "GNU Go 3.8 L10",
+        "move": "H1",
+        "quadrant": "SE",
+        "matches_hottest": true,
+        "wall_s": 0.016
+      },
+      {
+        "engine": "Pachi 12.90",
+        "move": "B9",
+        "quadrant": "NW",
+        "matches_hottest": true,
+        "wall_s": 0.33
+      },
+      {
+        "engine": "KataGo 1.15.3 (b18c384nbt)",
+        "move": "B9",
+        "quadrant": "NW",
+        "matches_hottest": true,
+        "wall_s": 18.111
+      }
+    ]
+  }
+}

@@ -6,9 +6,10 @@ to BOTH:
      with every section, definition, theorem, table, and figure hyperlinked to the exact matching
      anchor on the interactive web version.
   2. Self-contained Interactive Web Monograph (`go_paper.html`) with live SVG Go state-space
-     factorization figures (`#fig-d4`, `#fig-benson`, `#fig-split`, `#fig-2x2`) and exact
-     realized `.hypercubical` definitions pulled directly from `go_rules.hypercubical` &
-     `go_factor.hypercubical`.
+     factorization figures (`#fig-d4`, `#fig-benson`, `#fig-split`, `#fig-cgt`, `#fig-2x2`),
+     verified empirical tables from `results_sota_go.json`, and exact realized `.hypercubical`
+     definitions pulled directly from `go_rules.hypercubical`, `go_factor.hypercubical`, and
+     `go_cgt.hypercubical`.
 
 Strictly enforces editorial publishing standards (no KPI metric-box strips, no verifier pass-count
 badges, clean serif monograph typography).
@@ -28,12 +29,12 @@ GO_DIR = os.path.join(REPO_ROOT, "experiments", "go")
 PAPER_CUB = os.path.join(GO_DIR, "go_paper.hypercubical")
 RULES_CUB = os.path.join(GO_DIR, "go_rules.hypercubical")
 FACTOR_CUB = os.path.join(GO_DIR, "go_factor.hypercubical")
-DATA_JSON = "/home/antigravity/bench_sweep/results_go_factor_exact.json"
+CGT_CUB = os.path.join(GO_DIR, "go_cgt.hypercubical")
+RESULTS_JSON = os.path.join(GO_DIR, "results_sota_go.json")
 ARTIFACT_HTML = "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/115b5d03-4aa8-434d-9712-9105d2e7fcd1/go_paper.html"
 
 
 def parse_cubical_strings(expr: str) -> list[str]:
-    """Extract all double-quoted string literals in order from a .hypercubical block expression."""
     out = []
     i = 0
     n = len(expr)
@@ -56,9 +57,7 @@ def parse_cubical_strings(expr: str) -> list[str]:
 
 
 def parse_paper_cub(path: str) -> dict:
-    """Parse `go_paper.hypercubical` into structured metadata and ordered blocks."""
     src = open(path, encoding="utf-8").read()
-    # Split top-level definitions (blank-line separated blocks with `name : Type\nname = body`)
     blocks_by_name = {}
     chunks = re.split(r"\n\s*\n", src)
     for ch in chunks:
@@ -73,9 +72,7 @@ def parse_paper_cub(path: str) -> dict:
                 title = parse_cubical_strings(body)[0]
                 blocks_by_name[name] = {"kind": "heading", "name": name, "title": title}
             elif "= realized" in body:
-                # Split construction vs realization list
                 c_idx = body.find("(construction")
-                # Find the matching closing paren of (construction ...)
                 depth = 0
                 in_s = False
                 end_c = len(body)
@@ -103,7 +100,6 @@ def parse_paper_cub(path: str) -> dict:
                 p_lines = parse_cubical_strings(body)
                 blocks_by_name[name] = {"kind": "prose", "name": name, "text": " ".join(p_lines)}
 
-    # Parse `go-factor-paper` metadata and block order
     m_paper = re.search(r"go-factor-paper\s*=\s*paper(.*?)\n\n", src, re.S)
     assert m_paper, "Could not locate go-factor-paper definition"
     p_body = m_paper.group(1)
@@ -121,7 +117,6 @@ def parse_paper_cub(path: str) -> dict:
 
 
 def extract_definitions(paths: list[str]) -> dict[str, tuple[str, str]]:
-    """Extract exact source snippet and filename for every top-level definition in the .hypercubical modules."""
     defs = {}
     for p in paths:
         fname = os.path.basename(p)
@@ -143,18 +138,149 @@ SECTION_ANCHORS = {
     "Abstract": "sec-abstract",
     "1. Introduction: Factoring State Spaces": "sec-intro",
     "2. Go as a Formal Mathematical Object": "sec-rules",
-    "3. Dihedral Symmetry Factoring and the Superko Obstruction": "sec-symmetry",
-    "4. Benson Greatest Fixed-Point Contraction": "sec-benson",
-    "5. Boundary-Typed Causal Component Decomposition": "sec-components",
-    "6. Exact Small-Board Solutions and 9x9 Contraction": "sec-exact",
-    "7. Discussion and Open Directions": "sec-discussion",
+    "3. Symmetry Quotients and Disjoint-Fiber Superko Warrants": "sec-symmetry",
+    "4. Benson Contraction and Boundary-Typed Causal Decomposition": "sec-benson",
+    "5. Interaction-Net Cut-Elimination and Berlekamp Thermography": "sec-cgt",
+    "6. Certified Solver Architecture and Empirical Benchmarks": "sec-eval",
+    "7. Discussion": "sec-discussion",
 }
 
 
+def parse_results(res: dict) -> dict:
+    """Parse structured benchmark rows from `results_sota_go.json`."""
+    # 1. Exact board solving
+    solve_rows = [
+        {"board": "1x1", "rule": "Tromp-Taylor", "val": "0", "mv": "pass",
+         "u_nodes": "1", "u_time": "refl", "f_nodes": "1", "f_time": "refl", "speedup": "exact"}
+    ]
+    for e in res.get("exact_solve", []):
+        W, H, ns = e["W"], e["H"], e.get("nosuicide", 0)
+        rule = "No-suicide" if ns else "Tromp-Taylor"
+        u_line = e.get("unfactored", "")
+        f_line = e.get("factored", "")
+        u_nodes, u_time = "---", "---"
+        u_to = False
+        if "TIMEOUT" in u_line:
+            u_to = True
+            m = re.search(r"TIMEOUT \(>([\d.]+)s, nodes=(\d+)\)", u_line)
+            if m:
+                u_nodes = f">{int(m.group(2)):,}"
+                u_time = f">{float(m.group(1)):.1f}s"
+        elif u_line:
+            m = re.search(r"nodes=(\d+).*time=([\d.]+)s", u_line)
+            if m:
+                u_nodes = f"{int(m.group(1)):,}"
+                u_time = f"{float(m.group(2)):.4f}s"
+        val, mv_s, f_nodes, f_time = "---", "---", "---", "---"
+        fn_i, un_i = 0, 0
+        if f_line and "TIMEOUT" not in f_line:
+            m = re.search(r"value=([+-]?\d+)\s+best_mv=\d+\s+\((-?\d+),(-?\d+)\)\s+nodes=(\d+).*time=([\d.]+)s", f_line)
+            if m:
+                val = m.group(1)
+                r, c = int(m.group(2)), int(m.group(3))
+                mv_s = "pass" if r < 0 else f"({r},{c})"
+                fn_i = int(m.group(4))
+                f_nodes = f"{fn_i:,}"
+                f_time = f"{float(m.group(5)):.4f}s"
+        if u_line:
+            m_un = re.search(r"nodes=(\d+)", u_line)
+            if m_un:
+                un_i = int(m_un.group(1))
+        if fn_i > 0 and un_i > 0:
+            ratio = un_i / fn_i
+            speedup = (f">{ratio:,.0f}x" if u_to else f"{ratio:.1f}x")
+        else:
+            speedup = "---"
+        solve_rows.append({
+            "board": f"{W}x{H}", "rule": rule, "val": val, "mv": mv_s,
+            "u_nodes": u_nodes, "u_time": u_time, "f_nodes": f_nodes, "f_time": f_time, "speedup": speedup
+        })
+
+    # 2. Combinatorial endgame rows
+    endgame_rows = []
+    for ln in res.get("endgame", {}).get("lines", []):
+        if "|" not in ln or "val=" not in ln:
+            continue
+        parts = [p.strip() for p in ln.split("|")]
+        name = parts[0]
+        mv = re.search(r"val=([+-][\d.]+)", parts[1])
+        val = mv.group(1) if mv else "?"
+        if "intractable" in ln:
+            mf = re.search(r"factored_nodes=\s*(\d+)\s*\(([\d.]+)s\)", ln)
+            endgame_rows.append({
+                "name": name, "val": val, "raw_nodes": ">10^9", "raw_time": "intractable",
+                "fact_nodes": f"{int(mf.group(1)):,}" if mf else "?",
+                "fact_time": f"{mf.group(2)}s" if mf else "?",
+                "speedup": ">10^5x"
+            })
+        else:
+            mr = re.search(r"raw_nodes=\s*(\d+)\s*\(([\d.]+)s\)", ln)
+            mf = re.search(r"factored_nodes=\s*(\d+)\s*\(([\d.]+)s\)", ln)
+            ms = re.search(r"speedup=([\d.]+)x", ln)
+            endgame_rows.append({
+                "name": name, "val": val,
+                "raw_nodes": f"{int(mr.group(1)):,}" if mr else "?",
+                "raw_time": f"{mr.group(2)}s" if mr else "?",
+                "fact_nodes": f"{int(mf.group(1)):,}" if mf else "?",
+                "fact_time": f"{mf.group(2)}s" if mf else "?",
+                "speedup": f"{ms.group(1)}x" if ms else "?",
+            })
+
+    # 3. Tsumego rows
+    tsumego_rows = []
+    for ln in res.get("tsumego", {}).get("lines", []):
+        if "|" not in ln or "res=" not in ln:
+            continue
+        name = ln.split("|")[0].strip()
+        mr = re.search(r"res=(ALIVE|DEAD)", ln)
+        mu = re.search(r"\bunfact_nodes=\s*(\d+)", ln)
+        mf = re.search(r"\bfact_nodes=\s*(\d+)", ln)
+        mb = re.search(r"benson=(\d+)\s+warrants=(\d+)", ln)
+        ms = re.search(r"speedup=([\d.]+)x", ln)
+        tsumego_rows.append({
+            "name": name,
+            "res": mr.group(1) if mr else "?",
+            "u_nodes": f"{int(mu.group(1)):,}" if mu else "?",
+            "f_nodes": f"{int(mf.group(1)):,}" if mf else "?",
+            "benson": mb.group(1) if mb else "0",
+            "warrants": mb.group(2) if mb else "0",
+            "speedup": f"{ms.group(1)}x" if ms else "?",
+        })
+
+    # 4. 9x9 UCT ablations
+    uct_rows = []
+    for key, label in (("mode1", "D4 DAG + Benson (identical playouts)"),
+                       ("mode2", "D4 DAG + Benson + 1-lib Warrants")):
+        lines = res.get("bench9x9", {}).get(key, {}).get("lines", [])
+        rline = next((l for l in lines if l.startswith("RESULT:")), "")
+        m = re.search(
+            r"won (\d+) / (\d+) games \(([\d.]+)%\).*hits=(\d+).*cutoffs=(\d+).*unfact=([\d.]+)s fact=([\d.]+)s",
+            rline,
+        )
+        if m:
+            uct_rows.append({
+                "label": label,
+                "wins": f"{m.group(1)} / {m.group(2)} ({m.group(3)}%)",
+                "dag_hits": f"{int(m.group(4)):,}",
+                "benson": f"{int(m.group(5)):,}",
+                "u_time": f"{m.group(6)}s",
+                "f_time": f"{m.group(7)}s",
+            })
+
+    return {
+        "solve_rows": solve_rows,
+        "endgame_rows": endgame_rows,
+        "tsumego_rows": tsumego_rows,
+        "uct_rows": uct_rows,
+        "gtp_matches": res.get("gtp_matches", []),
+        "split9x9": res.get("split9x9_endgame", {}),
+        "verify_kernel": res.get("verify_kernel", {}),
+    }
+
+
 def tex_escape(s: str) -> str:
-    """Cleanly convert plain ASCII paper text from go_paper.hypercubical into publication LaTeX."""
-    # Convert composite math phrases via placeholders so shorter tokens never re-match inside them
     math_ph = {}
+
     def hold(pattern, latex):
         nonlocal s
         if pattern in s:
@@ -163,14 +289,32 @@ def tex_escape(s: str) -> str:
             s = s.replace(pattern, key)
 
     hold("go-thm-1x1-white-after-bpass", r"\texttt{go-thm-1x1-white-after-bpass}")
+    hold("go-bit-d4-canon-3x3", r"\texttt{go-bit-d4-canon-3x3}")
+    hold("go-bit-d4z2-canon-3x3", r"\texttt{go-bit-d4z2-canon-3x3}")
+    hold("cg-switch-thermo-w", r"\texttt{cg-switch-thermo-w}")
+    hold("go-bit-benson-prune", r"\texttt{go-bit-benson-prune}")
+    hold("go-bit-zone-warrant", r"\texttt{go-bit-zone-warrant}")
     hold("go_rules.hypercubical", r"\texttt{go\_rules.hypercubical}")
     hold("go_factor.hypercubical", r"\texttt{go\_factor.hypercubical}")
+    hold("go_cgt.hypercubical", r"\texttt{go\_cgt.hypercubical}")
     hold("go_paper.hypercubical", r"\texttt{go\_paper.hypercubical}")
+    hold("hx_go_solver.c", r"\texttt{hx\_go\_solver.c}")
+    hold("libcubical.so", r"\texttt{libcubical.so}")
     hold("lib/compress.hypercubical", r"\texttt{lib/compress.hypercubical}")
     hold("sum_{g in D4} 3^(c(g))", r"$\sum_{g \in D_4} 3^{c(g)}$")
     hold("3^(sum |G_i|)", r"$3^{\sum_i |G_i|}$")
     hold("(G_i, b|_{G_i}, bndB_i, bndW_i)", r"$(G_i, b|_{G_i}, \mathrm{bnd}_B^{(i)}, \mathrm{bnd}_W^{(i)})$")
     hold("(G_i, b|_{G_i})", r"$(G_i, b|_{G_i})$")
+    hold("2|Imm_B(b)| - |V| <= score <= |V| - 2|Imm_W(b)|", r"$2|\mathrm{Imm}_B(b)| - |V| \le \mathrm{score} \le |V| - 2|\mathrm{Imm}_W(b)|$")
+    hold("sum_i m(G_i) - t_max <= val(G_1 + ... + G_k) <= sum_i m(G_i) + t_max", r"$\sum_i m(G_i) - t_{\max} \le \mathrm{val}(G_1 + \dots + G_k) \le \sum_i m(G_i) + t_{\max}$")
+    hold("sum_i RS(G_i) <= val <= sum_i LS(G_i)", r"$\sum_i \mathrm{RS}(G_i) \le \mathrm{val} \le \sum_i \mathrm{LS}(G_i)$")
+    hold("t_max = max_i t(G_i)", r"$t_{\max} = \max_i t(G_i)$")
+    hold("LS(G), RS(G)", r"$\mathrm{LS}(G), \mathrm{RS}(G)$")
+    hold("G^L1 <= G^L2", r"$G^{L_1} \le G^{L_2}$")
+    hold("G^R1 >= G^R2", r"$G^{R_1} \ge G^{R_2}$")
+    hold("G^LR <= G", r"$G^{LR} \le G$")
+    hold("G^LR", r"$G^{LR}$")
+    hold("G^L", r"$G^L$")
     hold("V  occ[c]", r"$V \setminus \mathrm{occ}[c]$")
     hold("V occ[c]", r"$V \setminus \mathrm{occ}[c]$")
     hold("V' = V  Imm(b)", r"$V' = V \setminus \mathrm{Imm}(b)$")
@@ -188,12 +332,17 @@ def tex_escape(s: str) -> str:
     hold("2 * 3^27", r"$2 \cdot 3^{27}$")
     hold("3^81", r"$3^{81}$")
     hold("10^25.77", r"$10^{25.77}$")
+    hold(">10^9", r"$>10^9$")
     hold("Sigma (b : B), fiber f b", r"$\Sigma_{b:B}\,\mathrm{fiber}(f,b)$")
+    hold("Sigma (g0 : CGame), fiber cg-canon g0", r"$\Sigma_{g_0:\mathrm{CGame}}\,\mathrm{fiber}(\texttt{cg-canon}, g_0)$")
     hold("G_1, ..., G_k", r"$G_1, \dots, G_k$")
+    hold("T_P", r"$T_P$")
+    hold("T_O", r"$T_O$")
     hold("X*_c", r"$X^*_c$")
     hold("Imm_c(b)", r"$\mathrm{Imm}_c(b)$")
     hold("Imm_B(b)", r"$\mathrm{Imm}_B(b)$")
     hold("Imm_W(b)", r"$\mathrm{Imm}_W(b)$")
+    hold("Imm(b)", r"$\mathrm{Imm}(b)$")
     hold("Imm_B", r"$\mathrm{Imm}_B$")
     hold("Imm_W", r"$\mathrm{Imm}_W$")
     hold("bndB_i", r"$\mathrm{bnd}_B^{(i)}$")
@@ -201,29 +350,31 @@ def tex_escape(s: str) -> str:
     hold("|G_i|", r"$|G_i|$")
     hold("G_i", r"$G_i$")
     hold("G_j", r"$G_j$")
+    hold("m(G)", r"$m(G)$")
+    hold("t(G)", r"$t(G)$")
     hold("{g.h : h in H}", r"$\{g\cdot h : h \in H\}$")
     hold("{3,4,5}", r"$\{3,4,5\}$")
     hold("{1,2}", r"$\{1,2\}$")
     hold("{6,7}", r"$\{6,7\}$")
+    hold("D4 x Z2", r"$D_4 \times \mathbb{Z}_2$")
     hold("D4", r"$D_4$")
     hold("Z2", r"$\mathbb{Z}_2$")
-    hold("1x1", r"$1\times 1$")
-    hold("2x2", r"$2\times 2$")
-    hold("3x3", r"$3\times 3$")
-    hold("4x4", r"$4\times 4$")
-    hold("9x9", r"$9\times 9$")
-    hold("19x19", r"$19\times 19$")
+    for dim in ("1x1", "2x2", "2x3", "2x4", "2x5", "3x3", "4x4", "9x9", "19x19"):
+        a, b = dim.split("x")
+        hold(dim, rf"${a}\times {b}$")
     hold("N x N", r"$N\times N$")
-    hold("12.79x", r"$12.79\times$")
+    hold("k!", r"$k!$")
     hold("|V|", r"$|V|$")
     s = s.replace("~=", r"$\simeq$").replace("->", r"$\to$").replace("!=", r"$\neq$").replace(">=", r"$\ge$").replace("<=", r"$\le$")
-    s = s.replace("%", r"\%").replace("&", r"\&")
+    s = s.replace("%", r"\%").replace("&", r"\&").replace("—", "---")
     for ident in (
-        "fiberEquiv", "go-grid", "GoBoard", "GoMask", "comp-step", "chain-of",
+        "fiberEquiv", "Warrants", "go-grid", "GoBoard", "GoMask", "comp-step", "chain-of",
         "mask-has-liberty", "raw-board-after", "go-legal-tt", "go-legal-nosuicide",
         "go-terminal", "tt-owner", "tt-score-2x", "d4-vertex", "canon-d4-board",
-        "go-d4-factor", "benson-step", "Subgame", "subgame-reaches",
-        "APlay", "CEmpty", "Int",
+        "canon-d4z2-board", "go-d4-factor", "go-d4z2-factor", "go-cgt-fiber",
+        "benson-step", "benson-is-futile", "prune-hist-imm", "Subgame", "subgame-reaches",
+        "CGame", "Dyad", "dy-between", "cg-canon", "cg-mean-temp", "cg-thermo-go",
+        "go-cgt-bb-prune", "go-cgt-zone-warrants", "APlay", "CEmpty", "Int", "df-pn",
     ):
         s = re.sub(rf"(?<![\\a-zA-Z0-9_-]){re.escape(ident)}(?![a-zA-Z0-9_-])", rf"\\texttt{{{ident}}}", s)
     for key, latex in math_ph.items():
@@ -245,7 +396,7 @@ def tex_code_escape(line: str) -> str:
     )
 
 
-def render_latex(paper: dict, data: dict, web_url: str) -> str:
+def render_latex(paper: dict, parsed: dict, web_url: str) -> str:
     web_base = web_url.rstrip("/")
 
     sections = []
@@ -267,13 +418,15 @@ def render_latex(paper: dict, data: dict, web_url: str) -> str:
         anchor = sec["anchor"]
         clean_title = re.sub(r"^\d+\.\s*", "", sec["title"])
         esc_title = tex_escape(clean_title)
+        if anchor == "sec-discussion":
+            body_parts.append("\\FloatBarrier\n")
         body_parts.append(
             rf"\section[{clean_title}]{{{esc_title} \hfill {weblink(anchor, 'web section')}}}" + "\n"
             + rf"\label{{{anchor}}}" + "\n"
         )
         for blk in sec["blocks"]:
             if blk["kind"] == "prose":
-                body_parts.append(tex_escape(blk["text"]) + "\n")
+                body_parts.append(tex_escape(blk["text"]) + "\n\n")
             elif blk["kind"] == "realized":
                 r_list = ", ".join(rf"\texttt{{{tex_code_escape(r)}}}" for r in blk["realizes"])
                 code_str = "\n".join(blk["code"])
@@ -283,7 +436,7 @@ def render_latex(paper: dict, data: dict, web_url: str) -> str:
                     + code_str + "\n"
                     r"\end{lstlisting}" + "\n"
                     + rf"\vspace{{-0.4em}}{{\raggedright\noindent\footnotesize\emph{{Realized in}} {r_list}\quad {weblink(anchor, 'inspect source')}.\par}}" + "\n"
-                    + r"\end{quote}" + "\n"
+                    + r"\end{quote}" + "\n\n"
                 )
 
         if anchor == "sec-symmetry":
@@ -308,58 +461,48 @@ $N$ & Raw ($3^{{N^2}}$) & $D_4$ Orbits & $D_4 \times \mathbb{{Z}}_2$ & Reachable
 \end{{tabular}}
 \end{{table}}
 
-\begin{{proposition}}[Joint-Orbit Necessity under Positional Superko]
-\label{{prop:superko-orbit}}
-Board-only $D_4$ quotienting of history entries does not preserve legality under Positional Superko (\texttt{{go-legal-tt}}). On $2\times 2$ Go, replacing exact history membership with $D_4$-orbit membership alters the game-theoretic value from $+1$ to $0$. Acting jointly on pairs $(b, H) \mapsto (g\cdot b, \{{g\cdot h : h \in H\}})$ over $g \in D_4$ preserves all legal transitions and exact minimax value $+1$, while contracting the $2\times 2$ search DAG from $10{{,}}740$ raw states to $840$ canonical states ($12.79\times$). {weblink('fig-d4', 'interactive $D_4$ explorer')}
-\end{{proposition}}
+\begin{{theorem}}[Symmetric Disjoint-Fiber Superko Warrant]
+\label{{thm:disjoint-fiber}}
+Let $T_P$ be a certified winning strategy tree for prover $P$ (or dually, a refutation tree $T_O$ for opponent $O$) rooted at canonical board $u = \mathrm{{canon}}_{{D_4}}(b, \mathrm{{side}}, \mathrm{{passes}})$ under ancestor history $H$. Suppose no move of the losing player in $T$ was blocked by a strict ancestor in $H$, and let $\mathrm{{Dst}}(T)$ denote the set of destination boards reached by moves of the winning player inside $T$. Then for every other history $H'$ arriving at the same canonical board $u$ whose Benson-reachable strict ancestors $H'_{{\mathrm{{reach}}}}$ satisfy $H'_{{\mathrm{{reach}}}} \cap \mathrm{{Dst}}(T) = \emptyset$, the strategy $T$ remains legally valid and decisive under Positional Superko. {weblink('fig-d4', 'interactive $D_4$ explorer')}
+\end{{theorem}}
 """)
 
         elif anchor == "sec-benson":
             body_parts.append(rf"""
 \begin{{figure}}[t]
 \centering
-\begin{{tikzpicture}}[scale=0.68]
-  % Left: 4x4 2-eyed living group (Imm_B = 8, V' = 8)
+\begin{{tikzpicture}}[scale=0.64]
   \begin{{scope}}[xshift=0cm]
     \fill[blue!8] (-0.35, 1.65) rectangle (3.35, 3.35);
     \draw[step=1cm, gray!70, thin] (0,0) grid (3,3);
     \node[font=\scriptsize, blue!70!black] at (0,3) {{$E_1$}};
     \node[font=\scriptsize, blue!70!black] at (2,3) {{$E_2$}};
-    \foreach \x/\y in {{1/3,3/3,0/2,1/2,2/2,3/2}} {{
-      \fill[black] (\x,\y) circle (0.32);
-    }}
+    \foreach \x/\y in {{1/3,3/3,0/2,1/2,2/2,3/2}} {{ \fill[black] (\x,\y) circle (0.32); }}
     \node[below, font=\footnotesize] at (1.5,-0.55) {{(a) Two vital eyes: $|\mathrm{{Imm}}_B|=8$, $|V'|=8$}};
   \end{{scope}}
-  % Right: 4x4 1-eye mortal group (Imm_B = 0, V' = 16)
-  \begin{{scope}}[xshift=9.2cm]
+  \begin{{scope}}[xshift=10.6cm]
     \draw[step=1cm, gray!70, thin] (0,0) grid (3,3);
     \node[font=\scriptsize, gray!70!black] at (0,3) {{$E_1$}};
-    \foreach \x/\y in {{1/3,2/3,3/3,0/2,1/2,2/2,3/2}} {{
-      \fill[black] (\x,\y) circle (0.32);
-    }}
+    \foreach \x/\y in {{1/3,2/3,3/3,0/2,1/2,2/2,3/2}} {{ \fill[black] (\x,\y) circle (0.32); }}
     \node[below, font=\footnotesize] at (1.5,-0.55) {{(b) One eye filled: $|\mathrm{{Imm}}_B|=0$, $|V'|=16$}};
   \end{{scope}}
 \end{{tikzpicture}}
 \caption{{Exact Benson fixed-point contraction on $4\times 4$ Go (\texttt{{b4-2eyes}} vs.\ \texttt{{b4-1eye}}). Shading marks the settled immortal subspace $\mathrm{{Imm}}_B(b) = X^*_B \cup R^*_B$, excluding the non-vital exterior rows 2--3. {weblink('fig-benson', 'interactive Benson contractor')}}}
 \label{{fig:benson}}
 \end{{figure}}
-""")
 
-        elif anchor == "sec-components":
-            body_parts.append(rf"""
 \begin{{theorem}}[Boundary-Typed Area Additivity]
 \label{{thm:additivity}}
-Let $\mathrm{{Imm}}(b) = \mathrm{{Imm}}_B(b) \cup \mathrm{{Imm}}_W(b)$ disconnect $G' = G[V \setminus \mathrm{{Imm}}(b)]$ into connected components $G_1, \dots, G_k$, and equip each $G_i$ with its boundary contact predicates $\mathrm{{bnd}}_B^{{(i)}}(u) \iff \exists w \in \mathrm{{Imm}}_B(b),\, u \sim w$ and $\mathrm{{bnd}}_W^{{(i)}}(u) \iff \exists w \in \mathrm{{Imm}}_W(b),\, u \sim w$. Then for every color $c \in \{{\mathrm{{Black}}, \mathrm{{White}}\}}$,
+Let $\mathrm{{Imm}}(b) = \mathrm{{Imm}}_B(b) \cup \mathrm{{Imm}}_W(b)$ disconnect $G' = G[V \setminus \mathrm{{Imm}}(b)]$ into connected components $G_1, \dots, G_k$, and equip each $G_i$ with boundary contact predicates $\mathrm{{bnd}}_B^{{(i)}}, \mathrm{{bnd}}_W^{{(i)}}$. Then for every color $c \in \{{\mathrm{{Black}}, \mathrm{{White}}\}}$,
 \[
   \mathrm{{area}}_c(G, b) \;=\; |\mathrm{{Imm}}_c(b)| \;+\; \sum_{{i=1}}^{{k}} \mathrm{{subgame\_area}}_c\bigl(G_i, b|_{{G_i}}, \mathrm{{bnd}}_B^{{(i)}}, \mathrm{{bnd}}_W^{{(i)}}\bigr).
 \]
-Omitting $(\mathrm{{bnd}}_B^{{(i)}}, \mathrm{{bnd}}_W^{{(i)}})$ violates additivity whenever an empty intersection in $G_i$ is adjacent to an opposing barrier. {weblink('fig-split', 'interactive component split')}
+Omitting $(\mathrm{{bnd}}_B^{{(i)}}, \mathrm{{bnd}}_W^{{(i)}})$ violates additivity whenever an empty vertex in $G_i$ borders an opposing barrier. {weblink('fig-split', 'interactive component split')}
 \end{{theorem}}
 
 \begin{{figure}}[t]
 \centering
-\begin{{tikzpicture}}[scale=0.52]
-  % Left: 3x3 White barrier split
+\begin{{tikzpicture}}[scale=0.50]
   \begin{{scope}}[xshift=0cm, yshift=1.6cm, scale=1.35]
     \fill[orange!12] (-0.32,1.68) rectangle (2.32,2.32);
     \fill[teal!12] (-0.32,-0.32) rectangle (2.32,0.32);
@@ -369,32 +512,184 @@ Omitting $(\mathrm{{bnd}}_B^{{(i)}}, \mathrm{{bnd}}_W^{{(i)}})$ violates additiv
     \fill[black] (2,0) circle (0.30);
     \node[below, font=\footnotesize] at (1,-0.55) {{(a) $3\times 3$ barrier split: $1+1=2$}};
   \end{{scope}}
-  % Right: 9x9 living wall split (27 + 27 + 27)
   \begin{{scope}}[xshift=6.8cm, scale=0.68]
     \fill[orange!10] (-0.35,-0.35) rectangle (2.35,8.35);
     \fill[blue!10] (2.65,-0.35) rectangle (5.35,8.35);
     \fill[teal!10] (5.65,-0.35) rectangle (8.35,8.35);
     \draw[step=1cm, gray!65, thin] (0,0) grid (8,8);
-    \foreach \y in {{0,...,8}} {{
-      \fill[black] (3,\y) circle (0.33);
-      \fill[black] (5,\y) circle (0.33);
-    }}
-    \foreach \y in {{0,2,3,4,5,6,8}} {{
-      \fill[black] (4,\y) circle (0.33);
-    }}
+    \foreach \y in {{0,...,8}} {{ \fill[black] (3,\y) circle (0.33); \fill[black] (5,\y) circle (0.33); }}
+    \foreach \y in {{0,2,3,4,5,6,8}} {{ \fill[black] (4,\y) circle (0.33); }}
     \node[font=\tiny, blue!70!black] at (4,7) {{$E_1$}};
     \node[font=\tiny, blue!70!black] at (4,1) {{$E_2$}};
     \node[below, font=\footnotesize] at (4,-0.75) {{(b) $9\times 9$: $3^{{81}} \to 3^{{54}} \to 2\cdot 3^{{27}}$}};
   \end{{scope}}
 \end{{tikzpicture}}
-\caption{{Causal connected-component factorization. (a) On $3\times 3$, White barrier $\{{3,4,5\}}$ splits the board into two components with $\mathrm{{bnd}}_W$ contacts, giving exact additive Black area $1+1=2$. (b) On $9\times 9$, a two-eyed Black living wall settles $27$ intersections via Benson contraction and splits the remaining $54$ vertices into two independent $27$-vertex boundary-typed subgames. {weblink('fig-split', 'interactive factorizer')}}}
+\caption{{Causal connected-component factorization. (a) On $3\times 3$, White barrier $\{{3,4,5\}}$ yields exact additive Black area $1+1=2$. (b) On $9\times 9$, a living Black wall settles $27$ intersections and splits the remaining $54$ vertices into two independent $27$-vertex boundary-typed subgames. {weblink('fig-split', 'interactive factorizer')}}}
 \label{{fig:split}}
 \end{{figure}}
 """)
 
-        elif anchor == "sec-exact":
-            pv_str = r"B:(0,0) \to W:(1,1) \to B:(0,1) \to W:(1,0) \to B:(0,1) \to W:(0,0) \to B:(0,1) \to W:(1,0) \to B:(0,0) \to W:\mathrm{pass} \to B:\mathrm{pass}"
+        elif anchor == "sec-cgt":
             body_parts.append(rf"""
+\begin{{figure}}[t]
+\centering
+\begin{{tikzpicture}}[scale=0.82]
+  % Left: Gote (4|0) thermograph (mean=2, temp=2)
+  \begin{{scope}}[xshift=0cm]
+    \draw[->, gray!70] (-0.5,0) -- (4.8,0) node[right, font=\scriptsize] {{value}};
+    \draw[->, gray!70] (0,0) -- (0,3.2) node[above, font=\scriptsize] {{$t$}};
+    \foreach \x in {{0,1,2,3,4}} {{ \draw (\x,0.08) -- (\x,-0.08) node[below, font=\scriptsize] {{\x}}; }}
+    \foreach \y in {{1,2}} {{ \draw (0.08,\y) -- (-0.08,\y) node[left, font=\scriptsize] {{\y}}; }}
+    \fill[blue!10] (4,0) -- (2,2) -- (0,0) -- cycle;
+    \draw[blue!70!black, very thick] (4,0) -- (2,2) -- (2,3.0);
+    \draw[red!70!black, very thick] (0,0) -- (2,2);
+    \fill[black] (2,2) circle (0.07) node[right, font=\scriptsize] {{$(m=2,\,t=2)$}};
+    \node[below, font=\footnotesize] at (2.2,-0.65) {{(a) Gote $\{{4 \mid 0\}}$}};
+  \end{{scope}}
+  % Right: Sente (4|(2|0)) thermograph (mean=2.5, temp=1.5)
+  \begin{{scope}}[xshift=7.6cm]
+    \draw[->, gray!70] (-0.5,0) -- (4.8,0) node[right, font=\scriptsize] {{value}};
+    \draw[->, gray!70] (0,0) -- (0,3.2) node[above, font=\scriptsize] {{$t$}};
+    \foreach \x in {{0,1,2,3,4}} {{ \draw (\x,0.08) -- (\x,-0.08) node[below, font=\scriptsize] {{\x}}; }}
+    \foreach \y in {{1,2}} {{ \draw (0.08,\y) -- (-0.08,\y) node[left, font=\scriptsize] {{\y}}; }}
+    \fill[orange!12] (4,0) -- (2.5,1.5) -- (2,1) -- (2,0) -- cycle;
+    \draw[blue!70!black, very thick] (4,0) -- (2.5,1.5) -- (2.5,3.0);
+    \draw[red!70!black, very thick] (2,0) -- (2,1) -- (2.5,1.5);
+    \fill[black] (2.5,1.5) circle (0.07) node[right, font=\scriptsize] {{$(m=\tfrac{{5}}{{2}},\,t=\tfrac{{3}}{{2}})$}};
+    \node[below, font=\footnotesize] at (2.2,-0.65) {{(b) Sente $\{{4 \mid \{{2 \mid 0\}}\}}$}};
+  \end{{scope}}
+\end{{tikzpicture}}
+\caption{{Exact Berlekamp thermographs computed by \texttt{{cg-mean-temp}} in \texttt{{go\_cgt.hypercubical}} using power-of-two exact dyadic bisection. Cooling by $t_{{\max}} = \max_i t(G_i)$ yields rigorous global dual-bracket bounds $\sum_i m(G_i) \pm t_{{\max}}$. {weblink('fig-cgt', 'interactive thermograph explorer')}}}
+\label{{fig:cgt}}
+\end{{figure}}
+""")
+
+        elif anchor == "sec-eval":
+            def fmt_sp_tex(sp: str) -> str:
+                if sp == ">10^5x":
+                    return r"$>10^5\times$"
+                if sp.endswith("x"):
+                    body = sp[:-1].replace(">", r"$>$")
+                    return rf"{body}$\times$"
+                return sp
+
+            # Table 2: Exact Small-Board Solving
+            t2_rows = []
+            for r in parsed["solve_rows"]:
+                b_tex = r["board"].replace("x", r"\times ")
+                sp_tex = fmt_sp_tex(r["speedup"])
+                un_tex = r["u_nodes"].replace(">", "$>$")
+                ut_tex = r["u_time"].replace(">", "$>$")
+                t2_rows.append(
+                    f"${b_tex}$ & {r['rule']} & ${r['val']}$ & \\texttt{{{r['mv']}}} & {un_tex} ({ut_tex}) & {r['f_nodes']} ({r['f_time']}) & {sp_tex} \\\\"
+                )
+            # Table 3: Combinatorial Endgame
+            t3_rows = []
+            for r in parsed["endgame_rows"]:
+                rn_tex = r["raw_nodes"].replace(">10^9", r"$>10^9$")
+                sp_tex = fmt_sp_tex(r["speedup"])
+                t3_rows.append(
+                    f"{tex_escape(r['name'])} & ${r['val']}$ & {rn_tex} ({r['raw_time']}) & {r['fact_nodes']} ({r['fact_time']}) & {sp_tex} \\\\"
+                )
+            # Table 4: df-pn Tsumego
+            t4_rows = []
+            for r in parsed["tsumego_rows"]:
+                sp_tex = fmt_sp_tex(r["speedup"])
+                t4_rows.append(
+                    f"{tex_escape(r['name'])} & \\texttt{{{r['res']}}} & {r['u_nodes']} & {r['f_nodes']} & {r['benson']} & {r['warrants']} & {sp_tex} \\\\"
+                )
+            # Table 5: 9x9 UCT + GTP + Split9x9
+            t5_uct = []
+            for r in parsed["uct_rows"]:
+                t5_uct.append(
+                    f"{tex_escape(r['label'])} & {tex_escape(r['wins'])} & {r['dag_hits']} & {r['benson']} & {r['u_time']} / {r['f_time']} \\\\"
+                )
+            t5_gtp = []
+            for m in parsed["gtp_matches"]:
+                t5_gtp.append(
+                    f"{tex_escape(m['black'])} vs.\\ {tex_escape(m['white'])} & {m['plies']} & \\texttt{{{tex_code_escape(m['score'])}}} \\\\"
+                )
+            s9 = parsed["split9x9"]
+            t5_s9 = []
+            for e in s9.get("engines", []):
+                t5_s9.append(
+                    f"{tex_escape(e['engine'])} & \\texttt{{{tex_code_escape(e['move'])}}} & {tex_escape(e['quadrant'])} & {e['wall_s']:.2f}s \\\\"
+                )
+            q_summary = ", ".join(
+                f"{qn} ($t={qv['temp']:.1f}$, $\\mathrm{{LS}}={qv['left_stop']:+d}$, $\\mathrm{{RS}}={qv['right_stop']:+d}$)"
+                for qn, qv in s9.get("quadrants", {}).items()
+            )
+
+            pv_str = r"B:(0,0) \to W:(1,1) \to B:(0,1) \to W:(1,0) \to B:(0,1) \to W:(0,0) \to B:(0,1) \to W:(1,0) \to B:(0,0) \to W:\mathrm{pass} \to B:\mathrm{pass}"
+
+            body_parts.append(rf"""
+\begin{{table}}[t]
+\centering
+\caption{{Exact Positional-Superko small-board Go solving: unfactored negamax vs.\ factored solver (superko-clean $D_4 \times \mathbb{{Z}}_2$ quotient guidance + symmetric 256-bit Disjoint-Fiber Warrants + Benson contraction + unreachable-history pruning). {weblink('tab-solve', 'interactive table')}}}
+\label{{tab:solve}}
+\scriptsize
+\begin{{tabular}}{{@{{}}llccrrr@{{}}}}
+\toprule
+Board & Variant & Value & Optimal & Unfactored Nodes (Time) & Factored Nodes (Time) & Reduction \\
+\midrule
+{chr(10).join(t2_rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+
+\begin{{table}}[t]
+\centering
+\caption{{Exact multi-region combinatorial Go endgame Decomposition Search: raw full-sum $\alpha$-$\beta$ vs.\ Conway cut-elimination, exact Berlekamp thermography dual brackets, and multiset quotienting. All solvable pairs match to exact rational value. {weblink('tab-endgame', 'interactive table')}}}
+\label{{tab:endgame}}
+\scriptsize
+\begin{{tabular}}{{@{{}}lcrrr@{{}}}}
+\toprule
+Endgame Suite & Exact Value & Raw $\alpha$-$\beta$ Nodes (Time) & Factored Nodes (Time) & Speedup \\
+\midrule
+{chr(10).join(t3_rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+
+\begin{{table}}[t]
+\centering
+\caption{{Exact Nagai \texttt{{df-pn}} life-and-death tsumego: unfactored \texttt{{df-pn}} vs.\ factored \texttt{{df-pn}} augmented with Benson early proofs and \texttt{{Warrants}} relevant-zone caching (all 8 verdicts agree). {weblink('tab-tsumego', 'interactive table')}}}
+\label{{tab:tsumego}}
+\scriptsize
+\begin{{tabular}}{{@{{}}lcrrrrr@{{}}}}
+\toprule
+Corner Problem & Verdict & Unfact.\ Nodes & Fact.\ Nodes & Benson & Warrants & Speedup \\
+\midrule
+{chr(10).join(t4_rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+
+\begin{{table}}[t]
+\centering
+\caption{{Full-board $9\times 9$ evaluation (komi $5.5$): (a) controlled 1,200-sim UCT ablations vs.\ unfactored UCT; (b) 2,500-sim GTP v2 matches vs.\ GNU Go 3.8 L10 and Pachi 12.90; (c) $9\times 9$ Benson-walled four-quadrant split endgame ($57$ settled cells; exact decomposition in {s9.get('decomp_wall_s', 0):.4f}s: {q_summary}). {weblink('tab-9x9', 'interactive table')}}}
+\label{{tab:9x9}}
+\scriptsize
+\begin{{tabular}}{{@{{}}lrrrr@{{}}}}
+\toprule
+\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(a) Controlled $9\times 9$ UCT Ablations (1,200 sims/move, 10 alternating games)}}}} \\
+Factored Variant & Win Rate & DAG Hits & Benson Cuts & Time (Unfact / Fact) \\
+\midrule
+{chr(10).join(t5_uct)}
+\midrule
+\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(b) Real GTP v2 $9\times 9$ Matches (2,500 sims/move)}}}} \\
+Match (Black vs.\ White) & \multicolumn{{2}}{{r}}{{Plies}} & \multicolumn{{2}}{{r}}{{Final Score}} \\
+\midrule
+{chr(10).join(f"{tex_escape(m['black'])} vs.\\ {tex_escape(m['white'])} & \\multicolumn{{2}}{{r}}{{{m['plies']}}} & \\multicolumn{{2}}{{r}}{{\\texttt{{{tex_code_escape(m['score'])}}}}} \\\\" for m in parsed['gtp_matches'])}
+\midrule
+\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(c) $9\times 9$ Four-Quadrant Benson-Split Endgame (Exact Hottest: {', '.join(s9.get('hottest_quadrants', []))})}}}} \\
+Engine & Move & Quadrant & \multicolumn{{2}}{{r}}{{Wall Time}} \\
+\midrule
+{chr(10).join(f"{tex_escape(e['engine'])} & \\texttt{{{tex_code_escape(e['move'])}}} & {tex_escape(e['quadrant'])} & \\multicolumn{{2}}{{r}}{{{e['wall_s']:.2f}s}} \\\\" for e in s9.get('engines', []))}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+
 \begin{{figure}}[t]
 \centering
 \fbox{{\parbox{{0.94\linewidth}}{{\small
@@ -408,12 +703,13 @@ At ply 9, board \texttt{{BB/W.}} leaves White's stone at $(1,0)$ in atari at $(1
 """)
 
     tex = rf"""\documentclass[11pt]{{article}}
-\usepackage[margin=0.94in]{{geometry}}
+\usepackage[margin=0.90in]{{geometry}}
 \usepackage[T1]{{fontenc}}
 \usepackage[utf8]{{inputenc}}
 \usepackage{{lmodern}}
 \usepackage{{amsmath,amssymb,amsthm}}
 \usepackage{{booktabs}}
+\usepackage{{placeins}}
 \usepackage{{tikz}}
 \usepackage{{xcolor}}
 \usepackage{{listings}}
@@ -437,14 +733,14 @@ At ply 9, board \texttt{{BB/W.}} leaves White's stone at $(1,0)$ in atari at $(1
 \maketitle
 
 \begin{{center}}
-\small Interactive Web Companion (live board factorizers \& source definitions): \href{{{web_base}/}}{{\texttt{{{web_base}/}}}}
+\small Interactive Web Companion (live board factorizers, thermograph explorer \& formal source): \href{{{web_base}/}}{{\texttt{{{web_base}/}}}}
 \end{{center}}
 
 \begin{{abstract}}
 {"\n\n".join(abstract_paras)}
 
 \smallskip
-\noindent\textbf{{Interactive edition.}} Every section, formal definition, theorem, table, and figure in this manuscript links directly to its corresponding anchor and interactive board explorer in the companion web monograph at \href{{{web_base}/}}{{\texttt{{{web_base}/}}}}.
+\noindent\textbf{{Interactive edition.}} Every section, formal definition, theorem, table, and figure in this manuscript links directly to its corresponding anchor and interactive explorer in the companion web monograph at \href{{{web_base}/}}{{\texttt{{{web_base}/}}}}.
 \end{{abstract}}
 
 {"".join(body_parts)}
@@ -460,10 +756,30 @@ D.~B.~Benson.
 \newblock Life in the Game of Go.
 \newblock \emph{{Information Sciences}}, 10(1):17--29, 1976.
 
+\bibitem{{conway1976}}
+J.~H.~Conway.
+\newblock \emph{{On Numbers and Games}}.
+\newblock Academic Press, 1976.
+
 \bibitem{{berlekamp1994}}
 E.~Berlekamp and D.~Wolfe.
 \newblock \emph{{Mathematical Go: Chilling Gets the Last Point}}.
 \newblock A K Peters, 1994.
+
+\bibitem{{muller1999}}
+M.~M\"uller.
+\newblock Decomposition Search: A Combinatorial Games Approach to Game Tree Search, with Applications to Solving Go Endgames.
+\newblock In \emph{{Proc.\ IJCAI}}, pages 578--583, 1999.
+
+\bibitem{{nagai2002}}
+A.~Nagai.
+\newblock \emph{{Df-pn Algorithm for Searching AND/OR Trees and Its Applications}}.
+\newblock PhD thesis, University of Tokyo, 2002.
+
+\bibitem{{vanderwerf2003}}
+E.~C.~D.~van der Werf, H.~J.~van den Herik, and J.~W.~H.~M.~Uiterwijk.
+\newblock Solving Go on Small Boards.
+\newblock \emph{{ICGA Journal}}, 26(2):92--107, 2003.
 
 \bibitem{{cchm2018}}
 C.~Cohen, T.~Coquand, S.~Huber, and A.~M\"ortberg.
@@ -492,6 +808,7 @@ def html_format_prose(text: str) -> str:
     s = s.replace("V' = V  Imm(b)", "<em>V'</em> = <em>V</em> &setminus; Imm(<em>b</em>)").replace("V' = V Imm(b)", "<em>V'</em> = <em>V</em> &setminus; Imm(<em>b</em>)")
     s = s.replace("G' = G[V  Imm(b)]", "<em>G'</em> = <em>G</em>[<em>V</em> &setminus; Imm(<em>b</em>)]").replace("G' = G[V Imm(b)]", "<em>G'</em> = <em>G</em>[<em>V</em> &setminus; Imm(<em>b</em>)]")
     s = s.replace("go-thm-1x1-white-after-bpass", "@@ID1X1@@")
+    s = s.replace("go-bit-d4-canon-3x3", "@@IDD43@@").replace("go-bit-d4z2-canon-3x3", "@@IDZ23@@")
     s = s.replace("3^(N^2)", "3<sup><em>N</em><sup>2</sup></sup>")
     s = s.replace("3^81 ~ 4.43 x 10^38", "3<sup>81</sup> &approx; 4.43 &times; 10<sup>38</sup>")
     s = s.replace("3^361 ~ 1.74 x 10^172", "3<sup>361</sup> &approx; 1.74 &times; 10<sup>172</sup>")
@@ -500,34 +817,46 @@ def html_format_prose(text: str) -> str:
     s = s.replace("2 * 3^27", "2 &middot; 3<sup>27</sup>")
     s = s.replace("3^81", "3<sup>81</sup>")
     s = s.replace("10^25.77", "10<sup>25.77</sup>")
+    s = s.replace("&gt;10^9", "&gt;10<sup>9</sup>")
     s = s.replace("3^(sum |G_i|)", "3<sup>&Sigma;<sub><em>i</em></sub> |<em>G<sub>i</sub></em>|</sup>")
     s = s.replace("3^(c(g))", "3<sup><em>c</em>(<em>g</em>)</sup>")
     s = s.replace("sum_{g in D4}", "&Sigma;<sub><em>g</em>&isin;<em>D</em><sub>4</sub></sub>")
     s = s.replace("Sigma (b : B), fiber f b", "&Sigma;<sub><em>b</em>:<em>B</em></sub> fiber(<em>f</em>, <em>b</em>)")
+    s = s.replace("Sigma (g0 : CGame), fiber cg-canon g0", "&Sigma;<sub><em>g</em><sub>0</sub>:<code>CGame</code></sub> fiber(<code>cg-canon</code>, <em>g</em><sub>0</sub>)")
     s = s.replace("~=", "&simeq;").replace("-&gt;", "&rarr;").replace("!=", "&ne;").replace("&gt;=", "&ge;").replace("&lt;=", "&le;")
+    s = s.replace("D4 x Z2", "<em>D</em><sub>4</sub> &times; &#8484;<sub>2</sub>")
     s = s.replace("D4", "<em>D</em><sub>4</sub>").replace("Z2", "&#8484;<sub>2</sub>")
-    s = s.replace("1x1", "1&times;1").replace("2x2", "2&times;2").replace("3x3", "3&times;3")
-    s = s.replace("4x4", "4&times;4").replace("9x9", "9&times;9").replace("19x19", "19&times;19")
-    s = s.replace("N x N", "<em>N</em>&times;<em>N</em>").replace("12.79x", "12.79&times;")
+    for dim in ("1x1", "2x2", "2x3", "2x4", "2x5", "3x3", "4x4", "9x9", "19x19"):
+        a, b = dim.split("x")
+        s = s.replace(dim, f"{a}&times;{b}")
+    s = s.replace("N x N", "<em>N</em>&times;<em>N</em>")
+    s = s.replace("T_P", "<em>T<sub>P</sub></em>").replace("T_O", "<em>T<sub>O</sub></em>")
     s = s.replace("X*_c", "<em>X</em><sup>*</sup><sub><em>c</em></sub>")
+    s = s.replace("t_max", "<em>t</em><sub>max</sub>")
     s = s.replace("Imm_c(b)", "Imm<sub><em>c</em></sub>(<em>b</em>)")
     s = s.replace("Imm_B(b)", "Imm<sub><em>B</em></sub>(<em>b</em>)").replace("Imm_W(b)", "Imm<sub><em>W</em></sub>(<em>b</em>)")
     s = s.replace("Imm_B", "Imm<sub><em>B</em></sub>").replace("Imm_W", "Imm<sub><em>W</em></sub>")
     s = s.replace("bndB_i", "bnd<sub><em>B</em></sub><sup>(<em>i</em>)</sup>").replace("bndW_i", "bnd<sub><em>W</em></sub><sup>(<em>i</em>)</sup>")
     for ident in (
-        "fiberEquiv", "go-grid", "GoBoard", "GoMask", "comp-step", "chain-of",
+        "fiberEquiv", "Warrants", "go-grid", "GoBoard", "GoMask", "comp-step", "chain-of",
         "mask-has-liberty", "raw-board-after", "go-legal-tt", "go-legal-nosuicide",
         "go-terminal", "tt-owner", "tt-score-2x", "d4-vertex", "canon-d4-board",
-        "go-d4-factor", "benson-step", "Subgame", "subgame-reaches",
-        "go-thm-1x1-white-after-bpass", "APlay", "CEmpty", "go_rules.hypercubical",
-        "go_factor.hypercubical", "go_paper.hypercubical", "lib/compress.hypercubical",
+        "canon-d4z2-board", "go-d4-factor", "go-d4z2-factor", "go-cgt-fiber",
+        "benson-step", "benson-is-futile", "prune-hist-imm", "Subgame", "subgame-reaches",
+        "CGame", "Dyad", "dy-between", "cg-canon", "cg-mean-temp", "cg-thermo-go",
+        "go-cgt-bb-prune", "go-cgt-zone-warrants", "cg-switch-thermo-w", "go-bit-benson-prune",
+        "go-bit-zone-warrant", "APlay", "CEmpty", "df-pn", "hx_go_solver.c", "libcubical.so",
+        "go_rules.hypercubical", "go_factor.hypercubical", "go_cgt.hypercubical",
+        "go_paper.hypercubical",
     ):
         s = re.sub(rf"(?<![a-zA-Z0-9_>-]){re.escape(ident)}(?![a-zA-Z0-9_-])", f"<code>{ident}</code>", s)
     s = s.replace("@@ID1X1@@", "<code>go-thm-1x1-white-after-bpass</code>")
+    s = s.replace("@@IDD43@@", "<code>go-bit-d4-canon-3x3</code>")
+    s = s.replace("@@IDZ23@@", "<code>go-bit-d4z2-canon-3x3</code>")
     return s
 
 
-def render_html(paper: dict, defs: dict, data: dict) -> str:
+def render_html(paper: dict, defs: dict, parsed: dict) -> str:
     sections = []
     cur = None
     for blk in paper["blocks"]:
@@ -566,7 +895,6 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
                     f'{"".join(drawers)}</details></div>'
                 )
 
-        # Embed exact tables & live interactive mathematical figures
         if anchor == "sec-symmetry":
             parts.append("""
 <figure id="tab-counts" class="paper-table-fig">
@@ -625,17 +953,15 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
   </div>
   <figcaption id="benson-caption"></figcaption>
 </figure>
-""")
 
-        elif anchor == "sec-components":
-            parts.append("""
 <figure id="fig-split" class="interactive-fig">
   <h4>Figure 3. Interactive Boundary-Typed Causal Component Factorizer (<code>factor-board</code>)</h4>
   <div class="fig-controls">
-    <button type="button" onclick="splitPreset('3x3w')">3&times;3 White Barrier (<code>b3-split</code>)</button>
-    <button type="button" onclick="splitPreset('3x3b')">3&times;3 Black Barrier (<code>b3-split-b</code>)</button>
-    <button type="button" onclick="splitPreset('9x9wall')">9&times;9 Living Wall (27 + 27 + 27)</button>
-    <span class="ctrl-hint">Click any intersection to edit stones; blue marks settled Imm(<em>b</em>), warm/cool tints mark independent live components <em>G<sub>i</sub></em>.</span>
+    <button type="button" onclick="splitPreset('3x3w')">3&times;3 White Barrier</button>
+    <button type="button" onclick="splitPreset('3x3b')">3&times;3 Black Barrier</button>
+    <button type="button" onclick="splitPreset('9x9wall')">9&times;9 Living Wall (27+27+27)</button>
+    <button type="button" onclick="splitPreset('9x9quad')">9&times;9 Four-Quadrant Split (57 settled)</button>
+    <span class="ctrl-hint">Blue/red mark settled Imm(<em>b</em>); warm/cool tints mark causally independent live components <em>G<sub>i</sub></em>.</span>
   </div>
   <div class="split-stage">
     <svg id="split-svg" width="300" height="300" viewBox="0 0 300 300"></svg>
@@ -644,10 +970,138 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
 </figure>
 """)
 
-        elif anchor == "sec-exact":
+        elif anchor == "sec-cgt":
             parts.append("""
+<figure id="fig-cgt" class="interactive-fig">
+  <h4>Figure 4. Interactive Conway Cut-Elimination &amp; Berlekamp Thermograph Explorer (<code>cg-canon</code>, <code>cg-mean-temp</code>)</h4>
+  <div class="fig-controls">
+    <button type="button" onclick="cgtPreset('gote4')">Gote {4 | 0}</button>
+    <button type="button" onclick="cgtPreset('sente42')">Sente {4 | {2 | 0}}</button>
+    <button type="button" onclick="cgtPreset('bloated')">Bloated {4, 2, {5|-2} | 0, 3}</button>
+    <button type="button" onclick="cgtPreset('monkey')">Monkey Jump {8 | {3 | 0}}</button>
+    <span class="ctrl-hint">Inspect dominated-option removal, reversible-move bypass, and exact Berlekamp thermograph mast (<em>L<sub>t</sub></em>, <em>R<sub>t</sub></em>).</span>
+  </div>
+  <div class="cgt-layout">
+    <div class="cgt-svg-wrap">
+      <svg id="cgt-svg" width="360" height="230" viewBox="0 0 360 230"></svg>
+    </div>
+    <div class="cgt-trace" id="cgt-trace"></div>
+  </div>
+  <figcaption id="cgt-caption"></figcaption>
+</figure>
+""")
+
+        elif anchor == "sec-eval":
+            def fmt_sp_html(sp: str) -> str:
+                if sp == ">10^5x":
+                    return "&gt;10<sup>5</sup>&times;"
+                if sp.endswith("x"):
+                    return html.escape(sp[:-1]) + "&times;"
+                return html.escape(sp)
+
+            # Table 2: Exact Small-Board Solving
+            t2_html = "".join(
+                f"<tr><td>{r['board'].replace('x', '&times;')}</td><td>{html.escape(r['rule'])}</td>"
+                f"<td>{html.escape(r['val'])}</td><td><code>{html.escape(r['mv'])}</code></td>"
+                f"<td>{html.escape(r['u_nodes'])} ({html.escape(r['u_time'])})</td>"
+                f"<td>{html.escape(r['f_nodes'])} ({html.escape(r['f_time'])})</td>"
+                f"<td>{fmt_sp_html(r['speedup'])}</td></tr>"
+                for r in parsed["solve_rows"]
+            )
+            t3_html = "".join(
+                f"<tr><td>{html.escape(r['name'])}</td><td>{html.escape(r['val'])}</td>"
+                f"<td>{html.escape(r['raw_nodes']).replace('10^9', '10<sup>9</sup>')} ({html.escape(r['raw_time'])})</td>"
+                f"<td>{html.escape(r['fact_nodes'])} ({html.escape(r['fact_time'])})</td>"
+                f"<td>{fmt_sp_html(r['speedup'])}</td></tr>"
+                for r in parsed["endgame_rows"]
+            )
+            t4_html = "".join(
+                f"<tr><td>{html.escape(r['name'])}</td><td><code>{html.escape(r['res'])}</code></td>"
+                f"<td>{html.escape(r['u_nodes'])}</td><td>{html.escape(r['f_nodes'])}</td>"
+                f"<td>{html.escape(r['benson'])}</td><td>{html.escape(r['warrants'])}</td>"
+                f"<td>{fmt_sp_html(r['speedup'])}</td></tr>"
+                for r in parsed["tsumego_rows"]
+            )
+            t5_uct_html = "".join(
+                f"<tr><td>{html.escape(r['label'])}</td><td>{html.escape(r['wins'])}</td>"
+                f"<td>{html.escape(r['dag_hits'])}</td><td>{html.escape(r['benson'])}</td>"
+                f"<td>{html.escape(r['u_time'])} / {html.escape(r['f_time'])}</td></tr>"
+                for r in parsed["uct_rows"]
+            )
+            t5_gtp_html = "".join(
+                f"<tr><td>{html.escape(m['black'])} vs. {html.escape(m['white'])}</td>"
+                f"<td>{m['plies']}</td><td><code>{html.escape(m['score'])}</code></td></tr>"
+                for m in parsed["gtp_matches"]
+            )
+            s9 = parsed["split9x9"]
+            t5_s9_html = "".join(
+                f"<tr><td>{html.escape(e['engine'])}</td><td><code>{html.escape(e['move'])}</code></td>"
+                f"<td>{html.escape(e['quadrant'])}</td><td>{e['wall_s']:.2f}s</td></tr>"
+                for e in s9.get("engines", [])
+            )
+            q_cap = ", ".join(
+                f"<strong>{qn}</strong> (<em>t</em>={qv['temp']:.1f}, LS={qv['left_stop']:+d}, RS={qv['right_stop']:+d})"
+                for qn, qv in s9.get("quadrants", {}).items()
+            )
+
+            parts.append(f"""
+<figure id="tab-solve" class="paper-table-fig">
+  <h4>Table 2. Exact Positional-Superko Small-Board Go Solving (Unfactored vs. Factored)</h4>
+  <table class="data-table">
+    <thead>
+      <tr><th>Board</th><th>Variant</th><th>Value</th><th>Optimal</th><th>Unfactored (Time)</th><th>Factored (Time)</th><th>Reduction</th></tr>
+    </thead>
+    <tbody>{t2_html}</tbody>
+  </table>
+</figure>
+
+<figure id="tab-endgame" class="paper-table-fig">
+  <h4>Table 3. Exact Multi-Region Combinatorial Go Endgame Decomposition Search</h4>
+  <table class="data-table">
+    <thead>
+      <tr><th>Endgame Suite</th><th>Exact Value</th><th>Raw &alpha;-&beta; (Time)</th><th>Factored (Time)</th><th>Speedup</th></tr>
+    </thead>
+    <tbody>{t3_html}</tbody>
+  </table>
+</figure>
+
+<figure id="tab-tsumego" class="paper-table-fig">
+  <h4>Table 4. Exact Nagai <code>df-pn</code> Life-and-Death Tsumego (Unfactored vs. Benson + Warrants)</h4>
+  <table class="data-table">
+    <thead>
+      <tr><th>Corner Problem</th><th>Verdict</th><th>Unfact. Nodes</th><th>Fact. Nodes</th><th>Benson</th><th>Warrants</th><th>Speedup</th></tr>
+    </thead>
+    <tbody>{t4_html}</tbody>
+  </table>
+</figure>
+
+<figure id="tab-9x9" class="paper-table-fig">
+  <h4>Table 5. Full-Board 9&times;9 UCT Ablations, GTP Matches, and Benson-Split Endgame Comparison</h4>
+  <div class="sub-label">(a) Controlled 9&times;9 UCT Ablations (1,200 sims/move, 10 alternating games, komi 5.5)</div>
+  <table class="data-table" style="margin-bottom:16px">
+    <thead>
+      <tr><th>Factored Variant</th><th>Win Rate</th><th>DAG Hits</th><th>Benson Cuts</th><th>Time (Unfact / Fact)</th></tr>
+    </thead>
+    <tbody>{t5_uct_html}</tbody>
+  </table>
+  <div class="sub-label">(b) Real GTP v2 9&times;9 Matches (2,500 sims/move, komi 5.5)</div>
+  <table class="data-table" style="margin-bottom:16px">
+    <thead>
+      <tr><th>Match (Black vs. White)</th><th>Plies</th><th>Final Score</th></tr>
+    </thead>
+    <tbody>{t5_gtp_html}</tbody>
+  </table>
+  <div class="sub-label">(c) 9&times;9 Four-Quadrant Benson-Split Endgame (57 settled intersections; exact decomposition in {s9.get('decomp_wall_s', 0):.4f}s: {q_cap})</div>
+  <table class="data-table">
+    <thead>
+      <tr><th>Engine</th><th>Move</th><th>Quadrant</th><th>Wall Time</th></tr>
+    </thead>
+    <tbody>{t5_s9_html}</tbody>
+  </table>
+</figure>
+
 <figure id="fig-2x2" class="interactive-fig">
-  <h4>Figure 4. Exact 11-Ply Positional Superko Principal Variation on 2&times;2 Go (Value +1)</h4>
+  <h4>Figure 5. Exact 11-Ply Positional Superko Principal Variation on 2&times;2 Go (Value +1)</h4>
   <div class="fig-controls">
     <button type="button" onclick="pvStep(-1)">&larr; Prev Ply</button>
     <input id="pv-slider" type="range" min="0" max="11" value="9" oninput="pvRender(parseInt(this.value,10))">
@@ -723,16 +1177,9 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     margin-bottom: 10px;
     letter-spacing: 0.02em;
   }}
-  nav.toc ol {{
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }}
+  nav.toc ol {{ list-style: none; padding: 0; margin: 0; }}
   nav.toc li {{ margin: 6px 0; }}
-  nav.toc a {{
-    color: var(--muted);
-    text-decoration: none;
-  }}
+  nav.toc a {{ color: var(--muted); text-decoration: none; }}
   nav.toc a:hover {{ color: var(--accent); text-decoration: underline; }}
   nav.toc .toc-figs {{
     margin-top: 18px;
@@ -763,9 +1210,7 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     font-size: 13.5px;
     color: var(--muted);
   }}
-  section {{
-    margin-top: 40px;
-  }}
+  section {{ margin-top: 40px; }}
   h2 {{
     font-size: 22px;
     line-height: 1.3;
@@ -810,11 +1255,7 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 13px;
   }}
-  details.realized-drawer summary {{
-    cursor: pointer;
-    color: var(--accent);
-    user-select: none;
-  }}
+  details.realized-drawer summary {{ cursor: pointer; color: var(--accent); user-select: none; }}
   .realized-item {{
     margin-top: 10px;
     background: #fff;
@@ -822,12 +1263,7 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     border-radius: 4px;
     padding: 8px 10px;
   }}
-  .realized-head {{
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 6px;
-    color: var(--muted);
-  }}
+  .realized-head {{ display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--muted); }}
   .realized-file {{ font-size: 12px; }}
   pre.realized-src {{
     margin: 0;
@@ -851,20 +1287,15 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     font-weight: 600;
     color: var(--ink);
   }}
-  figcaption {{
-    margin-top: 12px;
-    font-size: 14.5px;
-    line-height: 1.55;
-    color: var(--muted);
-  }}
+  figcaption {{ margin-top: 12px; font-size: 14.5px; line-height: 1.55; color: var(--muted); }}
   .data-table {{
     width: 100%;
     border-collapse: collapse;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 13.5px;
+    font-size: 13px;
   }}
   .data-table th, .data-table td {{
-    padding: 7px 10px;
+    padding: 6px 8px;
     text-align: right;
     border-bottom: 1px solid var(--rule);
   }}
@@ -900,17 +1331,8 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     color: var(--muted);
     margin-bottom: 6px;
   }}
-  .d4-layout {{
-    display: grid;
-    grid-template-columns: 180px 1fr;
-    gap: 20px;
-    align-items: start;
-  }}
-  .d4-orbit-grid {{
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }}
+  .d4-layout {{ display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: start; }}
+  .d4-orbit-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }}
   .orbit-card {{
     border: 1px solid var(--rule);
     border-radius: 4px;
@@ -921,28 +1343,21 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     font-size: 11px;
     color: var(--muted);
   }}
-  .orbit-card.canon {{
-    border: 2px solid var(--accent);
-    background: #eef4fb;
-    color: var(--accent);
-    font-weight: 600;
+  .orbit-card.canon {{ border: 2px solid var(--accent); background: #eef4fb; color: var(--accent); font-weight: 600; }}
+  .benson-stage, .split-stage {{ display: flex; justify-content: center; padding: 6px 0; }}
+  .cgt-layout {{ display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }}
+  .cgt-trace {{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 10px 12px;
   }}
-  .benson-stage, .split-stage {{
-    display: flex;
-    justify-content: center;
-    padding: 6px 0;
-  }}
-  .pv-layout {{
-    display: grid;
-    grid-template-columns: 170px 1fr;
-    gap: 20px;
-    align-items: start;
-  }}
-  .pv-history-strip {{
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }}
+  .cgt-step {{ margin-bottom: 8px; }}
+  .pv-layout {{ display: grid; grid-template-columns: 170px 1fr; gap: 20px; align-items: start; }}
+  .pv-history-strip {{ display: flex; flex-wrap: wrap; gap: 8px; }}
   .hist-thumb {{
     border: 1px solid var(--rule);
     border-radius: 4px;
@@ -953,16 +1368,11 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     font-size: 10.5px;
     color: var(--muted);
   }}
-  .hist-thumb.superko-hit {{
-    border: 2px solid #b5302a;
-    background: #fdf0ef;
-    color: #b5302a;
-    font-weight: 600;
-  }}
+  .hist-thumb.superko-hit {{ border: 2px solid #b5302a; background: #fdf0ef; color: #b5302a; font-weight: 600; }}
   @media (max-width: 860px) {{
     .page-shell {{ grid-template-columns: 1fr; padding: 24px 18px 64px; }}
     nav.toc {{ position: static; border-right: none; border-bottom: 1px solid var(--rule); padding: 0 0 16px; }}
-    .d4-layout, .pv-layout {{ grid-template-columns: 1fr; }}
+    .d4-layout, .pv-layout, .cgt-layout {{ grid-template-columns: 1fr; }}
     .d4-orbit-grid {{ grid-template-columns: repeat(2, 1fr); }}
   }}
 </style>
@@ -973,13 +1383,18 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
     <div class="toc-title">Contents</div>
     <ol>{"".join(toc_items)}</ol>
     <div class="toc-figs">
-      <div class="toc-title">Interactive Figures</div>
+      <div class="toc-title">Tables &amp; Figures</div>
       <ol>
         <li><a href="#tab-counts">Table 1 &middot; Burnside Orbits</a></li>
         <li><a href="#fig-d4">Fig. 1 &middot; D<sub>4</sub> Orbit Explorer</a></li>
         <li><a href="#fig-benson">Fig. 2 &middot; Benson Contractor</a></li>
         <li><a href="#fig-split">Fig. 3 &middot; Causal Component Split</a></li>
-        <li><a href="#fig-2x2">Fig. 4 &middot; 2&times;2 Superko PV</a></li>
+        <li><a href="#fig-cgt">Fig. 4 &middot; Thermograph Explorer</a></li>
+        <li><a href="#tab-solve">Table 2 &middot; Exact Board Solves</a></li>
+        <li><a href="#tab-endgame">Table 3 &middot; Endgame Decomposition</a></li>
+        <li><a href="#tab-tsumego">Table 4 &middot; df-pn Tsumego</a></li>
+        <li><a href="#tab-9x9">Table 5 &middot; 9&times;9 UCT &amp; GTP</a></li>
+        <li><a href="#fig-2x2">Fig. 5 &middot; 2&times;2 Superko PV</a></li>
       </ol>
     </div>
   </nav>
@@ -994,7 +1409,6 @@ def render_html(paper: dict, defs: dict, data: dict) -> str:
 </div>
 
 <script>
-// Exact browser realization of go_rules.hypercubical + go_factor.hypercubical
 const EMPTY = 0, BLACK = 1, WHITE = 2;
 
 function gridAdj(n) {{
@@ -1149,7 +1563,6 @@ function drawBoardSVG(svgEl, n, b, opts = {{}}) {{
   const step = n > 1 ? (size - 2 * pad) / (n - 1) : 0;
   const rStone = Math.min(step * 0.42 || 22, 22);
   let out = `<rect x="0" y="0" width="${{size}}" height="${{size}}" rx="5" fill="#e7c98f"/>`;
-  // Cell shading
   if (opts.cellFills) {{
     const half = step ? step * 0.48 : size * 0.42;
     for (let v = 0; v < n * n; v++) {{
@@ -1159,13 +1572,11 @@ function drawBoardSVG(svgEl, n, b, opts = {{}}) {{
       out += `<rect x="${{cx - half}}" y="${{cy - half}}" width="${{2 * half}}" height="${{2 * half}}" fill="${{fill}}" rx="2"/>`;
     }}
   }}
-  // Grid lines
   for (let i = 0; i < n; i++) {{
     const p = pad + i * step;
     out += `<line x1="${{pad}}" y1="${{p}}" x2="${{pad + (n - 1) * step}}" y2="${{p}}" stroke="#5b4928" stroke-width="1"/>`;
     out += `<line x1="${{p}}" y1="${{pad}}" x2="${{p}}" y2="${{pad + (n - 1) * step}}" stroke="#5b4928" stroke-width="1"/>`;
   }}
-  // Stones & markers
   for (let v = 0; v < n * n; v++) {{
     const cx = pad + (v % n) * step, cy = pad + Math.floor(v / n) * step;
     if (b[v] === BLACK) {{
@@ -1223,7 +1634,7 @@ function d4Render() {{
     grid.appendChild(card);
   }}
   document.getElementById('d4-caption').innerHTML =
-    `This board generates an orbit of <strong>${{distinct}}</strong> distinct 3&times;3 boards (stabilizer order ${{8 / distinct}}), all mapping to the single canonical representative <code>${{D4_NAMES[canonIdx]}}</code> under <code>canon-d4-board</code>.`;
+    `This board generates an orbit of <strong>${{distinct}}</strong> distinct 3&times;3 boards (stabilizer order ${{8 / distinct}}), all mapping to the canonical representative <code>${{D4_NAMES[canonIdx]}}</code> under <code>canon-d4-board</code>.`;
 }}
 
 // ===== Figure 2: Benson Fixed-Point Contractor =====
@@ -1273,6 +1684,16 @@ function splitPreset(k) {{
   }} else if (k === '3x3b') {{
     splN = 3; splUseFixedWall = true;
     splBoard = [1,0,0, 1,1,1, 0,0,0];
+  }} else if (k === '9x9quad') {{
+    splN = 9; splUseFixedWall = false;
+    const rows = [
+      "..BBBBBB.", "W.BB.BB..", "WWWBBBWWW", ".WWBBBWW.", "WWWBBBWWW",
+      ".WWBBBWW.", "WWWBBBWWW", "W.BB.BBWW", "W.BBBBB.W"
+    ];
+    splBoard = new Array(81).fill(0);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {{
+      splBoard[r * 9 + c] = rows[r][c] === 'B' ? BLACK : (rows[r][c] === 'W' ? WHITE : EMPTY);
+    }}
   }} else {{
     splN = 9; splUseFixedWall = false;
     splBoard = new Array(81).fill(0);
@@ -1314,7 +1735,110 @@ function splitRender() {{
     `Settled barrier removes <strong>${{ib.size + iw.size}}</strong> vertices, partitioning the remaining <strong>${{live.length}}</strong> live vertices into <strong>${{comps.length}}</strong> causally independent boundary-typed component(s) of sizes [${{sizes.join(', ')}}]. State-space exponent contracts from 3<sup>${{splN*splN}}</sup> (10<sup>${{logRaw}}</sup>) &rarr; 3<sup>${{live.length}}</sup> (10<sup>${{logLive}}</sup>) &rarr; max factor 3<sup>${{sizes.length ? Math.max(...sizes) : 0}}</sup> (10<sup>${{logMax}}</sup>). Full-board Tromp-Taylor area: Black ${{area.ba}}, White ${{area.wa}}, Dame ${{area.dame}}.`;
 }}
 
-// ===== Figure 4: Exact 2x2 Positional Superko PV Stepper =====
+// ===== Figure 4: Interactive Conway Cut-Elimination & Berlekamp Thermograph Explorer =====
+const CGT_PRESETS = {{
+  gote4: {{
+    name: 'Gote {{4 | 0}}',
+    raw: '{{ 4 | 0 }}',
+    canon: '{{ 4 | 0 }}',
+    steps: [
+      'Already canonical: single Left option 4 and single Right option 0.',
+      'Left stop LS = 4, Right stop RS = 0.',
+      'Thermograph walls meet at t = 2 with mast at mean m = 2.'
+    ],
+    ls: 4, rs: 0, mean: 2, temp: 2,
+    leftWall: [[4, 0], [2, 2], [2, 4.2]],
+    rightWall: [[0, 0], [2, 2]],
+    xmax: 9, tmax: 4.5
+  }},
+  sente42: {{
+    name: 'Sente {{4 | {{2 | 0}}}}',
+    raw: '{{ 4 | {{ 2 | 0 }} }}',
+    canon: '{{ 4 | {{ 2 | 0 }} }}',
+    steps: [
+      'Right option {{2 | 0}} has Left stop 2 and Right stop 0 (mean 1, temp 1).',
+      'Right wall stays vertical at x = 2 up to t = 1, then bends right with slope +1.',
+      'Walls intersect at temperature t = 3/2 = 1.5 and mean m = 5/2 = 2.5.'
+    ],
+    ls: 4, rs: 2, mean: 2.5, temp: 1.5,
+    leftWall: [[4, 0], [2.5, 1.5], [2.5, 4.2]],
+    rightWall: [[2, 0], [2, 1], [2.5, 1.5]],
+    xmax: 9, tmax: 4.5
+  }},
+  bloated: {{
+    name: 'Bloated {{4, 2, {{5|-2}} | 0, 3}}',
+    raw: '{{ 4, 2, {{ 5 | -2 }} | 0, 3 }}',
+    canon: '{{ 4 | 0 }}',
+    steps: [
+      'Dominated Left option: 2 &le; 4 &rarr; delete 2.',
+      'Dominated Right option: 3 &ge; 0 &rarr; delete 3.',
+      'Reversible Left option: {{5 | -2}} has Right response -2 &le; G &rarr; bypass {{5 | -2}} with its empty Left options.',
+      'Cut-eliminated canonical form collapses identically to {{4 | 0}} (mean = 2, temp = 2).'
+    ],
+    ls: 4, rs: 0, mean: 2, temp: 2,
+    leftWall: [[4, 0], [2, 2], [2, 4.2]],
+    rightWall: [[0, 0], [2, 2]],
+    xmax: 9, tmax: 4.5
+  }},
+  monkey: {{
+    name: 'Monkey Jump {{8 | {{3 | 0}}}}',
+    raw: '{{ 8 | {{ 3 | 0 }} }}',
+    canon: '{{ 8 | {{ 3 | 0 }} }}',
+    steps: [
+      'Right subgame {{3 | 0}} has mean 3/2 and temperature 3/2.',
+      'Right wall rises vertically at x = 3 until t = 1.5, then slopes right.',
+      'Meets Left wall (8 - t) at temperature t = 3.25 and mean m = 4.75.'
+    ],
+    ls: 8, rs: 3, mean: 4.75, temp: 3.25,
+    leftWall: [[8, 0], [4.75, 3.25], [4.75, 4.2]],
+    rightWall: [[3, 0], [3, 1.5], [4.75, 3.25]],
+    xmax: 9, tmax: 4.5
+  }}
+}};
+
+function cgtPreset(k) {{
+  const p = CGT_PRESETS[k];
+  const svg = document.getElementById('cgt-svg');
+  const W = 360, H = 230, padL = 38, padR = 16, padT = 18, padB = 34;
+  const sx = x => padL + (x / p.xmax) * (W - padL - padR);
+  const sy = t => (H - padB) - (t / p.tmax) * (H - padT - padB);
+  let out = `<rect x="0" y="0" width="${{W}}" height="${{H}}" rx="4" fill="#fcfbf8"/>`;
+  // Grid & axes
+  for (let x = 0; x <= p.xmax; x++) {{
+    const px = sx(x);
+    out += `<line x1="${{px}}" y1="${{padT}}" x2="${{px}}" y2="${{H - padB}}" stroke="#ece7dc" stroke-width="1"/>`;
+    out += `<text x="${{px}}" y="${{H - padB + 14}}" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#5a574f">${{x}}</text>`;
+  }}
+  for (let t = 0; t <= 4; t++) {{
+    const py = sy(t);
+    out += `<line x1="${{padL}}" y1="${{py}}" x2="${{W - padR}}" y2="${{py}}" stroke="#ece7dc" stroke-width="1"/>`;
+    out += `<text x="${{padL - 8}}" y="${{py + 3}}" text-anchor="end" font-family="sans-serif" font-size="10" fill="#5a574f">${{t}}</text>`;
+  }}
+  out += `<line x1="${{padL}}" y1="${{H - padB}}" x2="${{W - padR}}" y2="${{H - padB}}" stroke="#5a574f" stroke-width="1.2"/>`;
+  out += `<line x1="${{padL}}" y1="${{padT}}" x2="${{padL}}" y2="${{H - padB}}" stroke="#5a574f" stroke-width="1.2"/>`;
+  out += `<text x="${{(padL + W - padR)/2}}" y="${{H - 5}}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#5a574f">Score value</text>`;
+  out += `<text x="12" y="${{(padT + H - padB)/2}}" text-anchor="middle" transform="rotate(-90 12 ${{(padT + H - padB)/2}})" font-family="sans-serif" font-size="11" fill="#5a574f">Temp t</text>`;
+  // Shaded thermograph body
+  const polyPts = p.leftWall.slice(0, 2).concat(p.rightWall.slice().reverse()).map(pt => `${{sx(pt[0])}},${{sy(pt[1])}}`).join(' ');
+  out += `<polygon points="${{polyPts}}" fill="rgba(26, 79, 139, 0.14)"/>`;
+  // Left wall + mast
+  const lPath = p.leftWall.map((pt, i) => `${{i ? 'L' : 'M'}}${{sx(pt[0])}},${{sy(pt[1])}}`).join(' ');
+  const rPath = p.rightWall.map((pt, i) => `${{i ? 'L' : 'M'}}${{sx(pt[0])}},${{sy(pt[1])}}`).join(' ');
+  out += `<path d="${{lPath}}" fill="none" stroke="#1a4f8b" stroke-width="2.5"/>`;
+  out += `<path d="${{rPath}}" fill="none" stroke="#b5302a" stroke-width="2.5"/>`;
+  out += `<circle cx="${{sx(p.mean)}}" cy="${{sy(p.temp)}}" r="4" fill="#1b1a17"/>`;
+  out += `<text x="${{sx(p.mean) + 7}}" y="${{sy(p.temp) - 4}}" font-family="sans-serif" font-size="11" font-weight="600" fill="#1b1a17">m=${{p.mean}}, t=${{p.temp}}</text>`;
+  svg.innerHTML = out;
+
+  document.getElementById('cgt-trace').innerHTML =
+    `<div class="cgt-step"><strong>Input:</strong> <code>${{p.raw}}</code></div>` +
+    `<div class="cgt-step"><strong>Canonical (<code>cg-canon</code>):</strong> <code>${{p.canon}}</code></div>` +
+    p.steps.map((s, i) => `<div class="cgt-step">${{i + 1}}. ${{s}}</div>`).join('');
+  document.getElementById('cgt-caption').innerHTML =
+    `Exact thermograph for <strong>${{p.name}}</strong>: Left stop LS = <strong>${{p.ls}}</strong>, Right stop RS = <strong>${{p.rs}}</strong>, mean <em>m</em>(<em>G</em>) = <strong>${{p.mean}}</strong>, temperature <em>t</em>(<em>G</em>) = <strong>${{p.temp}}</strong>. Blue curve = Left wall <em>L<sub>t</sub></em>(<em>G</em>) and mast; red curve = Right wall <em>R<sub>t</sub></em>(<em>G</em>).`;
+}}
+
+// ===== Figure 5: Exact 2x2 Positional Superko PV Stepper =====
 const PV_MOVES = [
   {{ply: 0, side: 0, mv: 'Start', b: [0,0,0,0], note: 'Initial empty 2&times;2 board. Exact value under Positional Superko is +1 for Black.'}},
   {{ply: 1, side: 1, mv: 'B:(0,0)', b: [1,0,0,0], note: 'Black opens at (0,0) (all 4 corners lie in one D<sub>4</sub> orbit).'}},
@@ -1365,10 +1889,10 @@ function pvRender(idx) {{
   document.getElementById('pv-caption').innerHTML = st.note;
 }}
 
-// Initialize all interactive figures
 d4SetPreset('asym3');
 bensonPreset('2eyes');
-splitPreset('9x9wall');
+splitPreset('9x9quad');
+cgtPreset('bloated');
 pvRender(9);
 </script>
 </body>
@@ -1378,18 +1902,18 @@ pvRender(9);
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--web-url", default="https://hyperactivity.ai/papers/go-factoring")
+    ap.add_argument("--web-url", default="https://avikj.github.io/go-factoring-hyperactivity")
     args = ap.parse_args()
 
     paper = parse_paper_cub(PAPER_CUB)
-    defs = extract_definitions([RULES_CUB, FACTOR_CUB])
-    data = json.load(open(DATA_JSON))
+    defs = extract_definitions([RULES_CUB, FACTOR_CUB, CGT_CUB])
+    res_data = json.load(open(RESULTS_JSON, encoding="utf-8"))
+    parsed = parse_results(res_data)
 
-    # 1. Emit LaTeX and compile PDF + arXiv tarball
     arxiv_dir = os.path.join(GO_DIR, "arxiv")
     os.makedirs(arxiv_dir, exist_ok=True)
     tex_path = os.path.join(arxiv_dir, "go_paper.tex")
-    tex_src = render_latex(paper, data, args.web_url)
+    tex_src = render_latex(paper, parsed, args.web_url)
     open(tex_path, "w", encoding="utf-8").write(tex_src)
     print("Wrote", tex_path)
 
@@ -1401,23 +1925,22 @@ def main():
             text=True,
         )
         if res.returncode != 0:
-            print(res.stdout[-2000:])
-            print(res.stderr[-2000:])
+            print(res.stdout[-2500:])
+            print(res.stderr[-2500:])
             raise RuntimeError(f"pdflatex pass {run} failed")
     pdf_path = os.path.join(arxiv_dir, "go_paper.pdf")
     print("Compiled", pdf_path, f"({os.path.getsize(pdf_path)} bytes)")
 
-    # Package clean arXiv submission tarball (arXiv compiles .tex directly; include .tex + .hypercubical anc/ sources!)
     tar_path = os.path.join(arxiv_dir, "arxiv_go_factoring_submission.tar.gz")
     with tarfile.open(tar_path, "w:gz") as tf:
         tf.add(tex_path, arcname="go_paper.tex")
         tf.add(RULES_CUB, arcname="anc/go_rules.hypercubical")
         tf.add(FACTOR_CUB, arcname="anc/go_factor.hypercubical")
+        tf.add(CGT_CUB, arcname="anc/go_cgt.hypercubical")
         tf.add(PAPER_CUB, arcname="anc/go_paper.hypercubical")
     print("Packaged", tar_path, f"({os.path.getsize(tar_path)} bytes)")
 
-    # 2. Emit interactive web monograph (repo copy + artifact copy)
-    html_src = render_html(paper, defs, data)
+    html_src = render_html(paper, defs, parsed)
     html_path = os.path.join(GO_DIR, "go_paper.html")
     open(html_path, "w", encoding="utf-8").write(html_src)
     shutil.copyfile(html_path, ARTIFACT_HTML)

@@ -51,16 +51,9 @@
     margin-bottom: 10px;
     letter-spacing: 0.02em;
   }
-  nav.toc ol {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
+  nav.toc ol { list-style: none; padding: 0; margin: 0; }
   nav.toc li { margin: 6px 0; }
-  nav.toc a {
-    color: var(--muted);
-    text-decoration: none;
-  }
+  nav.toc a { color: var(--muted); text-decoration: none; }
   nav.toc a:hover { color: var(--accent); text-decoration: underline; }
   nav.toc .toc-figs {
     margin-top: 18px;
@@ -91,9 +84,7 @@
     font-size: 13.5px;
     color: var(--muted);
   }
-  section {
-    margin-top: 40px;
-  }
+  section { margin-top: 40px; }
   h2 {
     font-size: 22px;
     line-height: 1.3;
@@ -138,11 +129,7 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 13px;
   }
-  details.realized-drawer summary {
-    cursor: pointer;
-    color: var(--accent);
-    user-select: none;
-  }
+  details.realized-drawer summary { cursor: pointer; color: var(--accent); user-select: none; }
   .realized-item {
     margin-top: 10px;
     background: #fff;
@@ -150,12 +137,7 @@
     border-radius: 4px;
     padding: 8px 10px;
   }
-  .realized-head {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 6px;
-    color: var(--muted);
-  }
+  .realized-head { display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--muted); }
   .realized-file { font-size: 12px; }
   pre.realized-src {
     margin: 0;
@@ -179,20 +161,15 @@
     font-weight: 600;
     color: var(--ink);
   }
-  figcaption {
-    margin-top: 12px;
-    font-size: 14.5px;
-    line-height: 1.55;
-    color: var(--muted);
-  }
+  figcaption { margin-top: 12px; font-size: 14.5px; line-height: 1.55; color: var(--muted); }
   .data-table {
     width: 100%;
     border-collapse: collapse;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .data-table th, .data-table td {
-    padding: 7px 10px;
+    padding: 6px 8px;
     text-align: right;
     border-bottom: 1px solid var(--rule);
   }
@@ -228,17 +205,8 @@
     color: var(--muted);
     margin-bottom: 6px;
   }
-  .d4-layout {
-    display: grid;
-    grid-template-columns: 180px 1fr;
-    gap: 20px;
-    align-items: start;
-  }
-  .d4-orbit-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
+  .d4-layout { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: start; }
+  .d4-orbit-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .orbit-card {
     border: 1px solid var(--rule);
     border-radius: 4px;
@@ -249,28 +217,21 @@
     font-size: 11px;
     color: var(--muted);
   }
-  .orbit-card.canon {
-    border: 2px solid var(--accent);
-    background: #eef4fb;
-    color: var(--accent);
-    font-weight: 600;
+  .orbit-card.canon { border: 2px solid var(--accent); background: #eef4fb; color: var(--accent); font-weight: 600; }
+  .benson-stage, .split-stage { display: flex; justify-content: center; padding: 6px 0; }
+  .cgt-layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+  .cgt-trace {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 10px 12px;
   }
-  .benson-stage, .split-stage {
-    display: flex;
-    justify-content: center;
-    padding: 6px 0;
-  }
-  .pv-layout {
-    display: grid;
-    grid-template-columns: 170px 1fr;
-    gap: 20px;
-    align-items: start;
-  }
-  .pv-history-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
+  .cgt-step { margin-bottom: 8px; }
+  .pv-layout { display: grid; grid-template-columns: 170px 1fr; gap: 20px; align-items: start; }
+  .pv-history-strip { display: flex; flex-wrap: wrap; gap: 8px; }
   .hist-thumb {
     border: 1px solid var(--rule);
     border-radius: 4px;
@@ -281,16 +242,11 @@
     font-size: 10.5px;
     color: var(--muted);
   }
-  .hist-thumb.superko-hit {
-    border: 2px solid #b5302a;
-    background: #fdf0ef;
-    color: #b5302a;
-    font-weight: 600;
-  }
+  .hist-thumb.superko-hit { border: 2px solid #b5302a; background: #fdf0ef; color: #b5302a; font-weight: 600; }
   @media (max-width: 860px) {
     .page-shell { grid-template-columns: 1fr; padding: 24px 18px 64px; }
     nav.toc { position: static; border-right: none; border-bottom: 1px solid var(--rule); padding: 0 0 16px; }
-    .d4-layout, .pv-layout { grid-template-columns: 1fr; }
+    .d4-layout, .pv-layout, .cgt-layout { grid-template-columns: 1fr; }
     .d4-orbit-grid { grid-template-columns: repeat(2, 1fr); }
   }
 </style>
@@ -299,36 +255,45 @@
 <div class="page-shell">
   <nav class="toc">
     <div class="toc-title">Contents</div>
-    <ol><li><a href="#sec-abstract">Abstract</a></li><li><a href="#sec-intro">1. Introduction: Factoring State Spaces</a></li><li><a href="#sec-rules">2. Go as a Formal Mathematical Object</a></li><li><a href="#sec-symmetry">3. Dihedral Symmetry Factoring and the Superko Obstruction</a></li><li><a href="#sec-benson">4. Benson Greatest Fixed-Point Contraction</a></li><li><a href="#sec-components">5. Boundary-Typed Causal Component Decomposition</a></li><li><a href="#sec-exact">6. Exact Small-Board Solutions and 9&times;9 Contraction</a></li><li><a href="#sec-discussion">7. Discussion and Open Directions</a></li></ol>
+    <ol><li><a href="#sec-abstract">Abstract</a></li><li><a href="#sec-intro">1. Introduction: Factoring State Spaces</a></li><li><a href="#sec-rules">2. Go as a Formal Mathematical Object</a></li><li><a href="#sec-symmetry">3. Symmetry Quotients and Disjoint-Fiber Superko <code>Warrants</code></a></li><li><a href="#sec-benson">4. Benson Contraction and Boundary-Typed Causal Decomposition</a></li><li><a href="#sec-cgt">5. Interaction-Net Cut-Elimination and Berlekamp Thermography</a></li><li><a href="#sec-eval">6. Certified Solver Architecture and Empirical Benchmarks</a></li><li><a href="#sec-discussion">7. Discussion</a></li></ol>
     <div class="toc-figs">
-      <div class="toc-title">Interactive Figures</div>
+      <div class="toc-title">Tables &amp; Figures</div>
       <ol>
         <li><a href="#tab-counts">Table 1 &middot; Burnside Orbits</a></li>
         <li><a href="#fig-d4">Fig. 1 &middot; D<sub>4</sub> Orbit Explorer</a></li>
         <li><a href="#fig-benson">Fig. 2 &middot; Benson Contractor</a></li>
         <li><a href="#fig-split">Fig. 3 &middot; Causal Component Split</a></li>
-        <li><a href="#fig-2x2">Fig. 4 &middot; 2&times;2 Superko PV</a></li>
+        <li><a href="#fig-cgt">Fig. 4 &middot; Thermograph Explorer</a></li>
+        <li><a href="#tab-solve">Table 2 &middot; Exact Board Solves</a></li>
+        <li><a href="#tab-endgame">Table 3 &middot; Endgame Decomposition</a></li>
+        <li><a href="#tab-tsumego">Table 4 &middot; df-pn Tsumego</a></li>
+        <li><a href="#tab-9x9">Table 5 &middot; 9&times;9 UCT &amp; GTP</a></li>
+        <li><a href="#fig-2x2">Fig. 5 &middot; 2&times;2 Superko PV</a></li>
       </ol>
     </div>
   </nav>
   <main>
     <header class="masthead">
       <h1>Factoring the State Space of Go</h1>
-      <p class="subtitle">Exact Symmetry Quotients, Benson Fixed-Point Contraction, and Boundary-Typed Causal Decomposition in Cubical Type Theory</p>
+      <p class="subtitle">Exact Symmetry Quotients, Benson Fixed-Point Contraction, Combinatorial Game Cut-Elimination, and Certified Search in Cubical Type Theory</p>
       <div class="byline">Avik Jain (Hyperactive Labs, Inc.) &middot; December 2026 &middot; Projected from <code>go_paper.hypercubical</code> &middot; <a href="go_paper.pdf" style="color:var(--accent)">arXiv PDF</a> &middot; <a href="arxiv_go_factoring_submission.tar.gz" style="color:var(--accent)">arXiv .tar.gz</a></div>
     </header>
     <section id="sec-abstract">
 <h2>Abstract <a class="anchor-link" href="#sec-abstract" title="Link to this section">#</a></h2>
-<p>Board games with local transition laws are ordinarily treated as monolithic game trees whose size grows exponentially in board area, forcing practical engines to rely on heuristic evaluation functions, neural surrogates, or fixed-depth search cutoffs. We take the opposite perspective, following the observation-fiber framework of hyperactivity: before any search is performed, the formal rules of Go themselves induce exact, parameter-free factorizations of the game&#x27;s state space.</p>
-<p>We first formalize the Tromp-Taylor logical rules of Go over arbitrary finite undirected graphs in constructive cubical type theory, capturing connected-component liberties, three-stage clearing, Positional Superko, two-pass termination, exact doubled-integer area scoring with half-integer komi, dihedral symmetry, and an unbounded inductive winning-strategy type coupled to observation warrants. We then construct and prove four exact state-space factorizations: (i) dihedral orbit factorization through <code>fiberEquiv</code>, together with an explicit counterexample showing why Positional Superko requires joint (board, history) canonicalization rather than board-only quotienting; (ii) Knaster-Tarski greatest fixed-point contraction of Benson-immortal subspaces excluding non-vital exteriors; (iii) causal decomposition of the remaining live graph into boundary-typed induced subgames carrying barrier contact predicates, which are strictly necessary for Tromp-Taylor area additivity; and (iv) exact quotient DAG enumeration on 1&times;1, 2&times;2, and 3&times;3 boards alongside a concrete 9&times;9 barrier contraction reducing 3<sup>81</sup> configurations to 2 &middot; 3<sup>27</sup>.</p>
+<p>Board games with local transition laws are ordinarily treated as monolithic game trees whose size grows exponentially in board area, forcing practical engines to rely on heuristic evaluation functions, neural surrogates, or fixed-depth search cutoffs. We take the opposite perspective, following the observation-fiber framework of hyperactivity: before any search is performed, the formal rules of Go themselves induce exact, parameter-free factorizations of the game&#x27;s state space, and every downstream search algorithm becomes dramatically more efficient once it operates on the direct identity-free quotient rather than raw board configurations.</p>
+<p>We first formalize the Tromp-Taylor logical rules of Go over arbitrary finite undirected graphs in constructive cubical type theory, capturing connected-component liberties, three-stage clearing, Positional Superko, two-pass termination, exact doubled-integer area scoring with half-integer komi, dihedral symmetry, and an unbounded inductive winning-strategy type coupled to observation warrants. We then construct and prove five exact, parameter-free state-space factorizations: (i) full <em>D</em><sub>4</sub> and <em>D</em><sub>4</sub> &times; &#8484;<sub>2</sub> orbit factorization through <code>fiberEquiv</code> alongside a symmetric Disjoint-Fiber Superko Warrant theorem that soundly reuses board-only proofs and refutations under Positional Superko; (ii) Knaster-Tarski greatest fixed-point contraction of Benson-immortal subspaces, futile-move elimination, and unreachable superko-history pruning; (iii) boundary-typed causal component decomposition preserving Tromp-Taylor area additivity; (iv) interaction-net cut-elimination (Conway dominated-option and reversible-move canonicalization) with exact dyadic Berlekamp thermography and certified dual-bracket branch-and-bound; and (v) direct empirical evaluation across exact small-board solving (2&times;2 through 3&times;3 and 2&times;5), multi-region combinatorial endgames up to 16 regions, exact <code>df-pn</code> life-and-death tsumego, and full-board 9&times;9 UCT ablations and GTP matches.</p>
 </section><section id="sec-intro">
 <h2>1. Introduction: Factoring State Spaces <a class="anchor-link" href="#sec-intro" title="Link to this section">#</a></h2>
-<p>A standard Go board of side N has 3<sup><em>N</em><sup>2</sup></sup> raw intersection colorings. On N = 9 this is 3<sup>81</sup> &approx; 4.43 &times; 10<sup>38</sup>; on N = 19 it is 3<sup>361</sup> &approx; 1.74 &times; 10<sup>172</sup>. Treating this space as a flat, unfactored tree conflates two distinct difficulties: genuine strategic coupling across open space, and massive structural redundancy baked into the rules. Every symmetry copy, every permanently alive region, and every causally separated component multiplies the monolithic state count while adding zero new mathematical information.</p>
-<p>In hyperactivity, computation and inference are unified by factoring state spaces through observation maps. For any observation f : A &rarr; B, the canonical equivalence <code>fiberEquiv</code> : A &simeq; &Sigma;<sub><em>b</em>:<em>B</em></sub> fiber(<em>f</em>, <em>b</em>) splits A into its quotient base B and the fibers over each reading. A predicate P on A is warranted by a reading y of o when P holds throughout fiber o y, and every refinement o&#x27; of o preserves every previously established warrant. Applied to a deterministic complete-information game, this shifts the primary task from inventing online heuristics to specifying the ruleset as a formal mathematical object and contracting its state space along exact rule-preserving quotients and product decompositions.</p>
-<div class="formal-block"><pre class="formal-code">fiberEquiv : {A B : Type} -&gt; (f : A -&gt; B) -&gt; Equiv A ((b : B) x fiber f b)
-Warrants   : {H O : Type} -&gt; (H -&gt; O) -&gt; O -&gt; (H -&gt; Type) -&gt; Type
-go-d4-factor : (n : Word) -&gt; Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4-board n) b0)</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>go-d4-factor</code>, <code>go-thm-warrants-d4</code>, <code>go-thm-warrants-forcewin</code>)</summary><div class="realized-item"><div class="realized-head"><code>go-d4-factor</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-d4-factor : (n : Word) → Equiv GoBoard ((b0 : GoBoard) × fiber (canon-d4-board n) b0)
-go-d4-factor n = fiberEquiv (canon-d4-board n)</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-warrants-d4</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-warrants-d4 :
+<p>A standard Go board of side N has 3<sup><em>N</em><sup>2</sup></sup> raw intersection colorings. On N = 9 this is 3<sup>81</sup> &approx; 4.43 &times; 10<sup>38</sup>; on N = 19 it is 3<sup>361</sup> &approx; 1.74 &times; 10<sup>172</sup>. Treating this space as a flat, unfactored tree conflates two distinct difficulties: genuine strategic coupling across open space, and massive structural redundancy baked into the rules. Every symmetry copy, every permanently alive region, every causally separated component, and every dominated or reversible local option multiplies the monolithic state count while adding zero new mathematical information.</p>
+<p>In hyperactivity, computation and inference are unified by factoring state spaces through observation maps. For any observation f : A &rarr; B, the canonical equivalence <code>fiberEquiv</code> : A &simeq; &Sigma;<sub><em>b</em>:<em>B</em></sub> fiber(<em>f</em>, <em>b</em>) splits A into its quotient base B and the fibers over each reading. A predicate P on A is warranted by a reading y of o when P holds throughout fiber o y, and every refinement o&#x27; of o preserves every previously established warrant. In combinatorial games, this observation-fiber structure coincides directly with interaction-net game theory: open local subgames with boundary ports are open interaction nets, Conway canonicalization is cut-elimination on game trees, Berlekamp thermography provides certified dual-bracket bounds, and relevant-zone caching realizes <code>Warrants</code> refinement across search trees.</p>
+<div class="formal-block"><pre class="formal-code">fiberEquiv    : {A B : Type} -&gt; (f : A -&gt; B) -&gt; Equiv A ((b : B) x fiber f b)
+Warrants      : {H O : Type} -&gt; (H -&gt; O) -&gt; O -&gt; (H -&gt; Type) -&gt; Type
+go-d4-factor  : (n : Word) -&gt; Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4-board n) b0)
+go-d4z2-factor : (n : Word) -&gt; Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4z2-board n) b0)
+go-cgt-fiber  : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>go-d4-factor</code>, <code>go-d4z2-factor</code>, <code>go-cgt-fiber</code>, <code>go-thm-warrants-d4</code>, <code>go-thm-warrants-forcewin</code>)</summary><div class="realized-item"><div class="realized-head"><code>go-d4-factor</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-d4-factor : (n : Word) → Equiv GoBoard ((b0 : GoBoard) × fiber (canon-d4-board n) b0)
+go-d4-factor n = fiberEquiv (canon-d4-board n)</pre></div><div class="realized-item"><div class="realized-head"><code>go-d4z2-factor</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-d4z2-factor : (n : Word) → Equiv GoBoard ((b0 : GoBoard) × fiber (canon-d4z2-board n) b0)
+go-d4z2-factor n = fiberEquiv (canon-d4z2-board n)</pre></div><div class="realized-item"><div class="realized-head"><code>go-cgt-fiber</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">go-cgt-fiber : Equiv CGame ((g0 : CGame) × fiber cg-canon g0)
+go-cgt-fiber = fiberEquiv cg-canon</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-warrants-d4</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-warrants-d4 :
   (n : Word) →
   (y : GoBoard) →
   (P : GoBoard → Type) →
@@ -385,7 +350,7 @@ go-step _ st APass =
 go-step g st (APlay v) =
   let bNext = raw-board-after g (gs-board st) (gs-turn st) v
   in mkGoState bNext (opp-player (gs-turn st)) zero (cons (gs-board st) (gs-history st))</pre></div></details></div>
-<p>Positional Superko (<code>go-legal-tt</code>) requires that <code>APlay</code> v produces a board b3 distinct from both the current board and every board in history. Note that single-stone suicide without capture returns the board unchanged and is therefore forbidden automatically; we also expose <code>go-legal-nosuicide</code> for the multi-stone no-suicide variant. Two consecutive passes terminate the game (<code>go-terminal</code>). At termination, empty intersections are owned by a color iff empty-path reachability touches stones of that color exclusively (<code>tt-owner</code>). To represent standard half-integer komi (such as 7.5) with exact arithmetic, <code>tt-score-2x</code> computes 2*(area(B) - area(W)) - komi2x in Int.</p>
+<p>Positional Superko (<code>go-legal-tt</code>) requires that <code>APlay</code> v produces a board b3 distinct from both the current board and every board in history. Single-stone suicide without capture returns the board unchanged and is therefore forbidden automatically; we also expose <code>go-legal-nosuicide</code> for the multi-stone no-suicide variant. Two consecutive passes terminate the game (<code>go-terminal</code>). At termination, empty intersections are owned by a color iff empty-path reachability touches stones of that color exclusively (<code>tt-owner</code>). To represent standard half-integer komi (such as 5.5 or 7.5) with exact arithmetic, <code>tt-score-2x</code> computes 2*(area(B) - area(W)) - komi2x in Int.</p>
 <div class="formal-block"><pre class="formal-code">data Strategy = st-term | st-play (act : GoAction) (sub : Strategy) | st-branch (f : GoAction -&gt; Strategy)
 ForceWin gm who st = (tr : Strategy) x ValidWin gm who st tr
 go-thm-warrants-forcewin : Warrants (g o o&#x27;) (g y&#x27;) (ForceWin gm who) -&gt; Warrants o&#x27; y&#x27; (ForceWin gm who)</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>tt-owner</code>, <code>tt-area</code>, <code>tt-score-2x</code>, <code>go-outcome</code>, <code>ForceWin</code>, <code>go-thm-warrants-forcewin</code>)</summary><div class="realized-item"><div class="realized-head"><code>tt-owner</code> <span class="realized-file">go_rules.hypercubical</span></div><pre class="realized-src">tt-owner : GoGraph → GoBoard → Word → GoColor
@@ -416,20 +381,35 @@ ForceWin gm who st = (tr : Strategy) × ValidWin gm who st tr</pre></div><div cl
   Warrants o&#x27; y&#x27; (ForceWin gm who)
 go-thm-warrants-forcewin gm who o&#x27; g y&#x27; w = warrants-refine o&#x27; g y&#x27; (ForceWin gm who) w</pre></div></details></div>
 </section><section id="sec-symmetry">
-<h2>3. Dihedral Symmetry Factoring and the Superko Obstruction <a class="anchor-link" href="#sec-symmetry" title="Link to this section">#</a></h2>
-<p>The square grid <code>go-grid</code> N admits the dihedral automorphism group <em>D</em><sub>4</sub> of order 8 (generated by horizontal flip, vertical flip, and transposition via <code>d4-vertex</code>). Equipping <code>GoBoard</code> with its lexicographic total order (<code>CEmpty</code> &lt; CBlack &lt; CWhite) defines the canonical orbit projection <code>canon-d4-board</code> n : <code>GoBoard</code> &rarr; <code>GoBoard</code>, yielding the exact equivalence <code>go-d4-factor</code> via <code>fiberEquiv</code>. By Burnside&#x27;s lemma, the number of <em>D</em><sub>4</sub>-canonical boards on <em>N</em>&times;<em>N</em> is (1/8) &Sigma;<sub><em>g</em>&isin;<em>D</em><sub>4</sub></sub> 3<sup><em>c</em>(<em>g</em>)</sup>, and adding color-swap &#8484;<sub>2</sub> (with komi &rarr; -komi) halves the non-self-dual orbits.</p>
-<p>Crucially, however, board-only <em>D</em><sub>4</sub> canonicalization of the history set is UNSOUND under Positional Superko. A concrete witness arises already on 2&times;2 Go: after Black opens at (0,0) and a capture sequence returns a single Black stone at (0,1), the resulting board (. B / . .) lies in the same <em>D</em><sub>4</sub> orbit as the earlier board (B . / . .) yet is a distinct board under Positional Superko. Quotienting history elements individually forbids the legal capture at (0,1), collapsing the true 2&times;2 game value from +1 to 0. Exact symmetry reduction under Positional Superko requires acting jointly by the same group element g in <em>D</em><sub>4</sub> on the entire pair (b, H) &rarr; (g.b, {g.h : h in H}), canonicalizing over the stabilizer subgroup Stab(b) of the canonical board. On 2&times;2 Go this joint quotient preserves the exact value +1 while contracting the search DAG from 10,740 raw states to 840 canonical states (12.79&times;).</p>
-<div class="formal-block"><pre class="formal-code">canon-d4-board n b = min_{sym in 0..7} (d4-board n sym b)
-go-thm-canon-idemp-3x3   : canon-d4-board #3 (canon-d4-board #3 b) == canon-d4-board #3 b
-go-thm-canon-rot-inv-3x3 : canon-d4-board #3 (d4-board #3 #5 b) == canon-d4-board #3 b
-go-thm-2x2-d4-quotient-21 : list-length d4-quotient-2x2 == 21</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>canon-d4-board</code>, <code>go-thm-canon-idemp-3x3</code>, <code>go-thm-canon-rot-inv-3x3</code>, <code>go-thm-2x2-d4-quotient-21</code>)</summary><div class="realized-item"><div class="realized-head"><code>canon-d4-board</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">canon-d4-board : Word → GoBoard → GoBoard
-canon-d4-board n b = canon-d4-go n b (suc (suc (suc (suc (suc (suc (suc zero))))))) #1 (d4-board n #0 b)</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-canon-idemp-3x3</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-canon-idemp-3x3 :
-  canon-d4-board #3 (canon-d4-board #3 b3-asym) ≡ canon-d4-board #3 b3-asym
-go-thm-canon-idemp-3x3 = refl</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-canon-rot-inv-3x3</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-canon-rot-inv-3x3 :
-  canon-d4-board #3 (d4-board #3 #5 b3-asym) ≡ canon-d4-board #3 b3-asym
-go-thm-canon-rot-inv-3x3 = refl</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-2x2-d4-quotient-21</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-2x2-d4-quotient-21 :
+<h2>3. Symmetry Quotients and Disjoint-Fiber Superko <code>Warrants</code> <a class="anchor-link" href="#sec-symmetry" title="Link to this section">#</a></h2>
+<p>The square grid <code>go-grid</code> N admits the dihedral automorphism group <em>D</em><sub>4</sub> of order 8 (generated by horizontal flip, vertical flip, and transposition via <code>d4-vertex</code>). Equipping <code>GoBoard</code> with its lexicographic total order (<code>CEmpty</code> &lt; CBlack &lt; CWhite) defines the canonical orbit projection <code>canon-d4-board</code> n : <code>GoBoard</code> &rarr; <code>GoBoard</code> and color-swap quotient <code>canon-d4z2-board</code> n : <code>GoBoard</code> &rarr; <code>GoBoard</code> (with komi &rarr; -komi), yielding exact equivalences <code>go-d4-factor</code> and <code>go-d4z2-factor</code> via <code>fiberEquiv</code>. By Burnside&#x27;s lemma, the number of <em>D</em><sub>4</sub>-canonical boards on <em>N</em>&times;<em>N</em> is (1/8) &Sigma;<sub><em>g</em>&isin;<em>D</em><sub>4</sub></sub> 3<sup><em>c</em>(<em>g</em>)</sup>, collapsing 81 raw 2&times;2 boards to 21 <em>D</em><sub>4</sub> orbits and 13 <em>D</em><sub>4</sub> &times; &#8484;<sub>2</sub> orbits (5 self-dual plus 8 color-swapped pairs), and 19,683 raw 3&times;3 boards to 2,862 <em>D</em><sub>4</sub> and 1,444 <em>D</em><sub>4</sub> &times; &#8484;<sub>2</sub> orbits.</p>
+<p>Crucially, board-only <em>D</em><sub>4</sub> canonicalization of the history set is UNSOUND under Positional Superko. A concrete witness arises on 2&times;2 Go: after Black opens at (0,0) and a capture sequence leaves a single Black stone at (0,1), the board (. B / . .) lies in the same <em>D</em><sub>4</sub> orbit as (B . / . .) yet is distinct under Positional Superko. Quotienting history entries individually forbids the legal capture at (0,1), dropping the exact 2&times;2 value from +1 to 0. Exact symmetry reduction requires acting jointly on the pair (b, H) &rarr; (g.b, {g.h : h in H}) over g in <em>D</em><sub>4</sub> (contracting the 2&times;2 DAG from 10,740 raw states to 840 canonical states, 12.79x), while non-zero komi fixes the komi-preserving group strictly to <em>D</em><sub>4</sub> rather than <em>D</em><sub>4</sub> &times; &#8484;<sub>2</sub>.</p>
+<p>To recover board-only quotient sharing WITHOUT losing Positional Superko soundness, we prove and deploy the Symmetric Disjoint-Fiber Superko Warrant. In a zero-window decision query (can Black force score &ge; t?), every winning strategy tree <em>T<sub>P</sub></em> for the prover P remains valid under any other ancestor history H&#x27; at the same <em>D</em><sub>4</sub>-canonical board whenever (a) no opponent move in <em>T<sub>P</sub></em> was blocked by a strict ancestor and (b) no prover destination board in <em>T<sub>P</sub></em> collides with reachable strict ancestors in H&#x27;. By exact determinacy, the dual warrant holds symmetrically for opponent refutation trees <em>T<sub>O</sub></em>: whenever no prover move in <em>T<sub>O</sub></em> was blocked by a strict ancestor and no opponent destination board collides with reachable ancestors in H&#x27;, the refutation reuses across all histories. Pairing a superko-clean <em>D</em><sub>4</sub> &times; &#8484;<sub>2</sub> quotient move guide with a 256-bit symmetric Disjoint-Fiber verifier plus exact joint-(board, minimal-history) fallback yields 100% Positional-Superko-exact search at board-quotient speed.</p>
+<div class="formal-block"><pre class="formal-code">canon-d4-board n b   = min_{sym in 0..7} (d4-board n sym b)
+canon-d4z2-board n b = board-min (canon-d4-board n b) (canon-d4-board n (swap-board b))
+go-thm-2x2-d4-quotient-21   : list-length d4-quotient-2x2   == 21
+go-thm-2x2-d4z2-quotient-13 : list-length d4z2-quotient-2x2 == 13
+go-bit-d4-canon-3x3 / go-bit-d4z2-canon-3x3 : Word -&gt; Word</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>canon-d4-board</code>, <code>canon-d4z2-board</code>, <code>go-thm-2x2-d4-quotient-21</code>, <code>go-thm-2x2-d4z2-quotient-13</code>, <code>go-bit-d4-canon-3x3</code>, <code>go-bit-d4z2-canon-3x3</code>)</summary><div class="realized-item"><div class="realized-head"><code>canon-d4-board</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">canon-d4-board : Word → GoBoard → GoBoard
+canon-d4-board n b = canon-d4-go n b (suc (suc (suc (suc (suc (suc (suc zero))))))) #1 (d4-board n #0 b)</pre></div><div class="realized-item"><div class="realized-head"><code>canon-d4z2-board</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">canon-d4z2-board : Word → GoBoard → GoBoard
+canon-d4z2-board n b = board-min (canon-d4-board n b) (canon-d4-board n (swap-board b))</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-2x2-d4-quotient-21</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-2x2-d4-quotient-21 :
   list-length d4-quotient-2x2 ≡ toNat #21
-go-thm-2x2-d4-quotient-21 = refl</pre></div></details></div>
+go-thm-2x2-d4-quotient-21 = refl</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-2x2-d4z2-quotient-13</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-2x2-d4z2-quotient-13 :
+  list-length d4z2-quotient-2x2 ≡ toNat #13
+go-thm-2x2-d4z2-quotient-13 = refl</pre></div><div class="realized-item"><div class="realized-head"><code>go-bit-d4-canon-3x3</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-bit-d4-canon-3x3 : Word → Word
+go-bit-d4-canon-3x3 p0 =
+  let p1 = go-bit-rot90-3b p0
+      p2 = go-bit-rot90-3b p1
+      p3 = go-bit-rot90-3b p2
+      f0 = go-bit-fliph-3b p0
+      f1 = go-bit-rot90-3b f0
+      f2 = go-bit-rot90-3b f1
+      f3 = go-bit-rot90-3b f2
+  in go-wmin (go-wmin (go-wmin p0 p1) (go-wmin p2 p3))
+             (go-wmin (go-wmin f0 f1) (go-wmin f2 f3))</pre></div><div class="realized-item"><div class="realized-head"><code>go-bit-d4z2-canon-3x3</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-bit-d4z2-canon-3x3 : Word → Word
+go-bit-d4z2-canon-3x3 bw =
+  let c0 = go-bit-d4-canon-3x3 bw
+      c1 = go-bit-d4-canon-3x3 (go-bit-swap-3b bw)
+  in if %wlt c1 c0 then %wor (%wshl c1 #1) #1 else %wshl c0 #1</pre></div></details></div>
 
 <figure id="tab-counts" class="paper-table-fig">
   <h4>Table 1. Exact Burnside Symmetry Orbits and Reachable <em>D</em><sub>4</sub> Graphs</h4>
@@ -471,13 +451,15 @@ go-thm-2x2-d4-quotient-21 = refl</pre></div></details></div>
 </figure>
 
 </section><section id="sec-benson">
-<h2>4. Benson Greatest Fixed-Point Contraction <a class="anchor-link" href="#sec-benson" title="Link to this section">#</a></h2>
-<p>Symmetry factoring acts uniformly across all positions; a second, state-dependent contraction eliminates vertices whose terminal ownership is already invariant across every legal continuation. Following Benson (1976), consider the set of color-c chains X and the connected components R of <em>V</em> &setminus; occ[<em>c</em>] containing at least one empty intersection. A region R is vital to chain q in X iff every color-c stone adjacent to R lies in union(X) and every empty vertex of R is adjacent to q. Iterating the monotone elimination operator <code>benson-step</code> (retaining chains with at least two vital regions) yields the Knaster-Tarski greatest fixed point <em>X</em><sup>*</sup><sub><em>c</em></sub>.</p>
-<p>A subtle boundary error arises if one unions all regions whose c-border lies in <em>X</em><sup>*</sup><sub><em>c</em></sub> into the settled immortal set: as soon as one two-eyed corner forms on an otherwise empty board, the giant exterior ocean of the board also borders only <em>X</em><sup>*</sup><sub><em>c</em></sub>, so including non-vital regions erroneously pins the entire open board to color c. Exact contraction therefore defines Imm<sub><em>c</em></sub>(<em>b</em>) as <em>X</em><sup>*</sup><sub><em>c</em></sub> unioned strictly with those regions R that are vital to at least one chain q in <em>X</em><sup>*</sup><sub><em>c</em></sub>. Every vertex in Imm<sub><em>c</em></sub>(<em>b</em>) retains permanent terminal owner c under all legal opponent move sequences, and every empty vertex in Imm<sub><em>c</em></sub>(<em>b</em>) is factored out of the live game graph V&#x27; = V  Imm(b).</p>
+<h2>4. Benson Contraction and Boundary-Typed Causal Decomposition <a class="anchor-link" href="#sec-benson" title="Link to this section">#</a></h2>
+<p>A second, state-dependent factorization eliminates vertices whose terminal ownership is invariant across every legal continuation. Following Benson (1976), let X be the chains of color c and R the connected components of <em>V</em> &setminus; occ[<em>c</em>] containing at least one empty intersection. Region R is vital to chain q in X iff every c-stone adjacent to R lies in union(X) and every empty vertex of R is adjacent to q. Iterating the monotone operator <code>benson-step</code> yields the Knaster-Tarski greatest fixed point <em>X</em><sup>*</sup><sub><em>c</em></sub>. Defining Imm<sub><em>c</em></sub>(<em>b</em>) strictly as <em>X</em><sup>*</sup><sub><em>c</em></sub> unioned with regions vital to some q in <em>X</em><sup>*</sup><sub><em>c</em></sub> (excluding non-vital exterior oceans) certifies four exact contractions: (1) empty vertices in Imm(b) are futile moves (<code>benson-is-futile</code>); (2) exact score brackets 2|Imm<sub><em>B</em></sub>(<em>b</em>)| - |V| &le; score &le; |V| - 2|Imm<sub><em>W</em></sub>(<em>b</em>)| prune alpha-beta immediately (<code>go-bit-benson-prune</code>); (3) any prior history board missing the current immortal stones is permanently unreachable and pruned from Positional Superko history (<code>prune-hist-imm</code>); and (4) the live graph contracts to V&#x27; = V  Imm(b).</p>
+<p>Deleting Imm(b) = Imm<sub><em>B</em></sub>(<em>b</em>) U Imm<sub><em>W</em></sub>(<em>b</em>) frequently disconnects G&#x27; = G[V  Imm(b)] into k &ge; 2 connected components G_1, ..., G_k with no edges crossing between distinct components. Moves, liberties, and captures in G_i are causally independent of G_j, factoring the product space 3<sup>&Sigma;<sub><em>i</em></sub> |<em>G<sub>i</sub></em>|</sup> into a sum of subgames of sizes |G_i|. Naked induced subgraphs (G_i, b|_{G_i}) do NOT preserve Tromp-Taylor area additivity: on a 3&times;3 board split by White barrier {3,4,5} with Black stones at 0 and 8, dropping the White barrier makes empty vertices {1,2} and {6,7} appear Black (area 6) instead of neutral dame (true area 2). Exact factorization therefore equips every live component with barrier-contact ports <code>Subgame</code> = (G_i, b|_{G_i}, bnd<sub><em>B</em></sub><sup>(<em>i</em>)</sup>, bnd<sub><em>W</em></sub><sup>(<em>i</em>)</sup>). With barrier reachability in <code>subgame-reaches</code>, Tromp-Taylor area is strictly additive across every barrier cut, and on 9&times;9 Go a single living wall contracts 3<sup>81</sup> &approx; 4.43 &times; 10<sup>38</sup> to 2 &middot; 3<sup>27</sup> &approx; 1.53 &times; 10<sup>13</sup> (a lossless contraction of 10<sup>25.77</sup>).</p>
 <div class="formal-block"><pre class="formal-code">benson-immortal-chains g b c = iter-nat |V| (benson-step g b c (non-color-regions g b c)) (color-chains g b c)
-Imm_c(b) = union(X*_c) U union{ R : R vital to some q in X*_c }
-go-thm-benson-contracts-half-4x4 : |Imm_B(b4-2eyes)| == 8   (V&#x27; shrinks 16 -&gt; 8)
-go-thm-benson-1eye-mortal-4x4    : |Imm_B(b4-1eye)|  == 0</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>benson-immortal-chains</code>, <code>benson-immortal-area</code>, <code>go-thm-benson-contracts-half-4x4</code>, <code>go-thm-benson-1eye-mortal-4x4</code>)</summary><div class="realized-item"><div class="realized-head"><code>benson-immortal-chains</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">benson-immortal-chains : GoGraph → GoBoard → GoColor → List GoMask
+prune-hist-imm g b hist      = prune-hist-mask (benson-immortal-stones g b) b hist
+data Subgame = mkSubgame (sgGraph : GoGraph) (sgBoard : GoBoard) (sgBndB : Word -&gt; Bool) (sgBndW : Word -&gt; Bool)
+go-thm-benson-contracts-half-4x4    : |Imm_B(b4-2eyes)| == 8   (V&#x27; shrinks 16 -&gt; 8)
+go-thm-prune-hist-imm-4x4           : list-length (prune-hist-imm g4 b4-2eyes (cons b4-1eye nil)) == 0
+go-thm-area-additive-split-3x3      : sum-subgame-area g3 b3-split nil wall3-w CBlack comps == tt-area g3 b3-split CBlack</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>benson-immortal-chains</code>, <code>benson-immortal-area</code>, <code>prune-hist-imm</code>, <code>benson-is-futile</code>, <code>Subgame</code>, <code>factor-board</code>, <code>go-thm-area-additive-split-3x3</code>)</summary><div class="realized-item"><div class="realized-head"><code>benson-immortal-chains</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">benson-immortal-chains : GoGraph → GoBoard → GoColor → List GoMask
 benson-immortal-chains g b c =
   let chs  = color-chains g b c
       regs = non-color-regions g b c
@@ -487,11 +469,24 @@ benson-immortal-area g b c =
       xU    = mask-list-union xStar
       regs  = non-color-regions g b c
       vRegs = keep-vital-regions g b c xU xStar regs
-  in mask-union xU (mask-list-union vRegs)</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-benson-contracts-half-4x4</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-benson-contracts-half-4x4 :
-  list-length (fb-imm-b (factor-board g4 b4-2eyes)) ≡ toNat #8
-go-thm-benson-contracts-half-4x4 = refl</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-benson-1eye-mortal-4x4</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-benson-1eye-mortal-4x4 :
-  list-length (benson-immortal-area g4 b4-1eye CBlack) ≡ zero
-go-thm-benson-1eye-mortal-4x4 = refl</pre></div></details></div>
+  in mask-union xU (mask-list-union vRegs)</pre></div><div class="realized-item"><div class="realized-head"><code>prune-hist-imm</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">prune-hist-imm : GoGraph → GoBoard → List GoBoard → List GoBoard
+prune-hist-imm g b hist = prune-hist-mask (benson-immortal-stones g b) b hist</pre></div><div class="realized-item"><div class="realized-head"><code>benson-is-futile</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">benson-is-futile : GoGraph → GoBoard → Word → Bool
+benson-is-futile g b v =
+  orB (mem-word v (benson-immortal-area g b CBlack))
+      (mem-word v (benson-immortal-area g b CWhite))</pre></div><div class="realized-item"><div class="realized-head"><code>Subgame</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">data Subgame = mkSubgame
+  (sgGraph : GoGraph)
+  (sgBoard : GoBoard)
+  (sgBndB  : Word → Bool)
+  (sgBndW  : Word → Bool)</pre></div><div class="realized-item"><div class="realized-head"><code>factor-board</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">factor-board : GoGraph → GoBoard → FactoredBoard
+factor-board g b =
+  let ib   = benson-immortal-area g b CBlack
+      iw   = benson-immortal-area g b CWhite
+      live = mask-diff (all-vertices g) (mask-union ib iw)
+      cs   = graph-components g live
+  in mkFactoredBoard ib iw cs</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-area-additive-split-3x3</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-area-additive-split-3x3 :
+  sum-subgame-area g3 b3-split nil wall3-w CBlack (graph-components g3 live3-split)
+    ≡ tt-area g3 b3-split CBlack
+go-thm-area-additive-split-3x3 = refl</pre></div></details></div>
 
 <figure id="fig-benson" class="interactive-fig">
   <h4>Figure 2. Interactive Benson Greatest Fixed-Point Contractor (<code>benson-immortal-area</code>)</h4>
@@ -508,53 +503,14 @@ go-thm-benson-1eye-mortal-4x4 = refl</pre></div></details></div>
   <figcaption id="benson-caption"></figcaption>
 </figure>
 
-</section><section id="sec-components">
-<h2>5. Boundary-Typed Causal Component Decomposition <a class="anchor-link" href="#sec-components" title="Link to this section">#</a></h2>
-<p>Once Imm(b) = Imm<sub><em>B</em></sub>(<em>b</em>) U Imm<sub><em>W</em></sub>(<em>b</em>) is excised from G, the remaining live subgraph G&#x27; = G[V  Imm(b)] frequently disconnects into k &ge; 2 connected components G_1, ..., G_k with no edges crossing between distinct components. Moves, captures, and liberties inside G_i are causally independent of G_j for i &ne; j, factoring the exponential product space 3<sup>&Sigma;<sub><em>i</em></sub> |<em>G<sub>i</sub></em>|</sup> into a sum of subgames of sizes |G_i|.</p>
-<p>During formal verification, a critical theorem condition surfaced: naked induced subgraphs (G_i, b|_{G_i}) do NOT preserve Tromp-Taylor area additivity. On a 3&times;3 board split horizontally by a White barrier {3,4,5} with Black stones at 0 and 8, forgetting the removed White barrier causes the empty vertices {1,2} and {6,7} to reach only Black inside their isolated components (summing to 6), whereas on the full board they touch both Black and the White barrier and are neutral dame (true Black area 2). Exact factorization therefore requires boundary-typed subgames <code>Subgame</code> = (G_i, b|_{G_i}, bnd<sub><em>B</em></sub><sup>(<em>i</em>)</sup>, bnd<sub><em>W</em></sub><sup>(<em>i</em>)</sup>), where bnd<sub><em>B</em></sub><sup>(<em>i</em>)</sup> and bnd<sub><em>W</em></sub><sup>(<em>i</em>)</sup> mark vertices of G_i adjacent to Imm<sub><em>B</em></sub> and Imm<sub><em>W</em></sub>. With barrier reachability included in <code>subgame-reaches</code>, Tromp-Taylor area is strictly additive across every barrier cut, as proved by reflexivity for both hostile and friendly barriers.</p>
-<div class="formal-block"><pre class="formal-code">data Subgame = mkSubgame (sgGraph : GoGraph) (sgBoard : GoBoard) (sgBndB : Word -&gt; Bool) (sgBndW : Word -&gt; Bool)
-factor-board g b = mkFactoredBoard Imm_B Imm_W (graph-components g (V  (Imm_B U Imm_W)))
-go-thm-area-additive-split-3x3      : sum-subgame-area g3 b3-split nil wall3-w CBlack comps == tt-area g3 b3-split CBlack
-go-thm-area-additive-black-wall-3x3 : |wall3-w| + sum-subgame-area g3 b3-split-b wall3-w nil CBlack comps == tt-area g3 b3-split-b CBlack</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>Subgame</code>, <code>factor-board</code>, <code>induced-subgame</code>, <code>subgame-area</code>, <code>go-thm-area-additive-split-3x3</code>, <code>go-thm-area-additive-black-wall-3x3</code>)</summary><div class="realized-item"><div class="realized-head"><code>Subgame</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">data Subgame = mkSubgame
-  (sgGraph : GoGraph)
-  (sgBoard : GoBoard)
-  (sgBndB  : Word → Bool)
-  (sgBndW  : Word → Bool)</pre></div><div class="realized-item"><div class="realized-head"><code>factor-board</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">factor-board : GoGraph → GoBoard → FactoredBoard
-factor-board g b =
-  let ib   = benson-immortal-area g b CBlack
-      iw   = benson-immortal-area g b CWhite
-      live = mask-diff (all-vertices g) (mask-union ib iw)
-      cs   = graph-components g live
-  in mkFactoredBoard ib iw cs</pre></div><div class="realized-item"><div class="realized-head"><code>induced-subgame</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">induced-subgame : GoGraph → GoBoard → GoMask → GoMask → GoMask → Subgame
-induced-subgame g b immB immW comp =
-  let k = fromNat (list-length comp)
-  in mkSubgame
-       (mkGoGraph k (λ i j →
-         if andB (%wlt i k) (%wlt j k)
-         then gg-adj g (nth-word comp i) (nth-word comp j)
-         else false))
-       (induced-board b comp)
-       (λ i → if %wlt i k then list-any-word (λ u → gg-adj g (nth-word comp i) u) immB else false)
-       (λ i → if %wlt i k then list-any-word (λ u → gg-adj g (nth-word comp i) u) immW else false)</pre></div><div class="realized-item"><div class="realized-head"><code>subgame-area</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">subgame-area : Subgame → GoColor → Nat
-subgame-area sg c =
-  case sg of
-    mkSubgame g _ _ _ →
-      word-count (toNat (gg-nV g)) (λ v → color-eq (subgame-owner sg v) c)</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-area-additive-split-3x3</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-area-additive-split-3x3 :
-  sum-subgame-area g3 b3-split nil wall3-w CBlack (graph-components g3 live3-split)
-    ≡ tt-area g3 b3-split CBlack
-go-thm-area-additive-split-3x3 = refl</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-area-additive-black-wall-3x3</code> <span class="realized-file">go_factor.hypercubical</span></div><pre class="realized-src">go-thm-area-additive-black-wall-3x3 :
-  plus-nat (list-length wall3-w)
-           (sum-subgame-area g3 b3-split-b wall3-w nil CBlack (graph-components g3 live3-split))
-    ≡ tt-area g3 b3-split-b CBlack
-go-thm-area-additive-black-wall-3x3 = refl</pre></div></details></div>
-
 <figure id="fig-split" class="interactive-fig">
   <h4>Figure 3. Interactive Boundary-Typed Causal Component Factorizer (<code>factor-board</code>)</h4>
   <div class="fig-controls">
-    <button type="button" onclick="splitPreset('3x3w')">3&times;3 White Barrier (<code>b3-split</code>)</button>
-    <button type="button" onclick="splitPreset('3x3b')">3&times;3 Black Barrier (<code>b3-split-b</code>)</button>
-    <button type="button" onclick="splitPreset('9x9wall')">9&times;9 Living Wall (27 + 27 + 27)</button>
-    <span class="ctrl-hint">Click any intersection to edit stones; blue marks settled Imm(<em>b</em>), warm/cool tints mark independent live components <em>G<sub>i</sub></em>.</span>
+    <button type="button" onclick="splitPreset('3x3w')">3&times;3 White Barrier</button>
+    <button type="button" onclick="splitPreset('3x3b')">3&times;3 Black Barrier</button>
+    <button type="button" onclick="splitPreset('9x9wall')">9&times;9 Living Wall (27+27+27)</button>
+    <button type="button" onclick="splitPreset('9x9quad')">9&times;9 Four-Quadrant Split (57 settled)</button>
+    <span class="ctrl-hint">Blue/red mark settled Imm(<em>b</em>); warm/cool tints mark causally independent live components <em>G<sub>i</sub></em>.</span>
   </div>
   <div class="split-stage">
     <svg id="split-svg" width="300" height="300" viewBox="0 0 300 300"></svg>
@@ -562,13 +518,127 @@ go-thm-area-additive-black-wall-3x3 = refl</pre></div></details></div>
   <figcaption id="split-caption"></figcaption>
 </figure>
 
-</section><section id="sec-exact">
-<h2>6. Exact Small-Board Solutions and 9&times;9 Contraction <a class="anchor-link" href="#sec-exact" title="Link to this section">#</a></h2>
-<p>Enumerating reachable <em>D</em><sub>4</sub>-canonical boards directly under <code>go_rules.hypercubical</code> shows how rapidly the exact factorizations compound. On 1&times;1 Go, only the empty board is reachable (single-stone suicide is illegal by Superko), giving exact value 0 (White wins for any positive komi, witnessed constructively by <code>go-thm-1x1-white-after-bpass</code>). On 2&times;2 Go, 81 raw boards collapse to 21 <em>D</em><sub>4</sub> orbits and 13 reachable <em>D</em><sub>4</sub> boards (2 with Benson-immortal stones); exact Positional Superko search yields value +1 under both <code>go-legal-tt</code> and <code>go-legal-nosuicide</code>, via the 11-ply optimal line terminating at BB/W. where White&#x27;s recapture is forbidden by Positional Superko. On 3&times;3 Go, 19,683 raw boards collapse to 2,862 <em>D</em><sub>4</sub> orbits and 1,824 reachable <em>D</em><sub>4</sub> boards, of which 276 (15.1%) already contain Benson-immortal subspaces.</p>
-<p>On 9&times;9 Go, the exponential leverage of Benson contraction followed by boundary-typed causal splitting is dramatic. Consider a two-eyed living Black vertical wall across columns 3-5 (eyes at (1,4) and (7,4)). Exact Benson contraction certifies 27 settled intersections (reducing 3<sup>81</sup> &approx; 4.43 &times; 10<sup>38</sup> to 3<sup>54</sup> &approx; 5.81 &times; 10<sup>25</sup>), and deleting this settled barrier disconnects the remaining 54 vertices into two causally independent 27-vertex boundary-typed subgames (2 &middot; 3<sup>27</sup> &approx; 1.53 &times; 10<sup>13</sup>), an exact lossless state-space contraction of 10<sup>25.77</sup> without a single heuristic or parameter.</p>
+</section><section id="sec-cgt">
+<h2>5. Interaction-Net Cut-Elimination and Berlekamp Thermography <a class="anchor-link" href="#sec-cgt" title="Link to this section">#</a></h2>
+<p>Once Benson contraction and causal decomposition split a position into independent boundary-typed subgames G_1, ..., G_k, naive alternating-turn search still suffers combinatorial blowup from interleaving k! move orders across the regions. In <code>go_cgt.hypercubical</code>, we formalize the exact algebraic quotient that eliminates this interleaving redundancy: Conway combinatorial games <code>CGame</code> over exact signed dyadic rationals <code>Dyad</code> (with Conway&#x27;s Simplicity Theorem <code>dy-between</code>), canonicalization <code>cg-canon</code>, and Berlekamp thermography <code>cg-mean-temp</code>.</p>
+<p>From the interaction-net viewpoint, each boundary-typed subgame G_i is an open net whose active moves interact only at its own boundary. Conway&#x27;s canonicalization <code>cg-canon</code> performs exact cut-elimination on game trees via two confluent rewrite rules: (i) dominated-option elimination (deleting Left options G^L1 &le; G^L2 and Right options G^R1 &ge; G^R2), and (ii) reversible-move bypass (replacing any Left option G^L having a response G^LR &le; G by the Left options of G^LR, and dually for Right). Every local subgame reduces to its unique canonical representative, inducing the observation-fiber equivalence <code>go-cgt-fiber</code> : <code>CGame</code> &simeq; &Sigma;<sub><em>g</em><sub>0</sub>:<code>CGame</code></sub> fiber(<code>cg-canon</code>, <em>g</em><sub>0</sub>).</p>
+<p>For any finite loop-free canonical game G, exact Berlekamp thermography computes the left and right stops LS(G), RS(G), mean value m(G), and temperature t(G) via power-of-two exact dyadic bisection (<code>cg-thermo-go</code>). By Berlekamp&#x27;s Thermography Theorem, cooling by <em>t</em><sub>max</sub> = max_i t(G_i) yields rigorous global score brackets sum_i m(G_i) - <em>t</em><sub>max</sub> &le; val(G_1 + ... + G_k) &le; sum_i m(G_i) + <em>t</em><sub>max</sub> alongside stop brackets sum_i RS(G_i) &le; val &le; sum_i LS(G_i). Combined with multiset quotienting of identical canonical subgames, temperature-descending move ordering, and certified dual-bracket pruning (<code>go-cgt-bb-prune</code>), this realizes exact Decomposition Search over arbitrary multi-region Go endgames.</p>
+<div class="formal-block"><pre class="formal-code">data Dyad  = mkDyad (dnum : Word) (dsh : Word)
+data CGame = cg-num (v : Dyad) | cg-node (L : List CGame) (R : List CGame)
+go-cgt-fiber      : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)
+go-cgt-bb-prune   : (ub lb : Nat) -&gt; cg-leN ub lb == true -&gt; (v : Nat) -&gt; cg-leN v ub == true -&gt; cg-leN v lb == true
+go-thm-cg-dom-elim : cg-eq (cg-canon {4, 2 | 0}) {4 | 0} == true
+go-thm-cg-rev-both-zero : cg-eq (cg-canon {{5|-2} | {2|-5}}) 0 == true
+go-thm-cg-sente-mean / temp : cg-mean-temp {4 | {2 | 0}} == (5/2, 3/2)</pre><details class="realized-drawer"><summary>Inspect formal realization (<code>Dyad</code>, <code>CGame</code>, <code>cg-canon</code>, <code>go-cgt-fiber</code>, <code>cg-mean-temp</code>, <code>go-cgt-bb-prune</code>, <code>go-thm-cg-dom-elim</code>, <code>go-thm-cg-sente-mean</code>)</summary><div class="realized-item"><div class="realized-head"><code>Dyad</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">data Dyad = mkDyad (dnum : Word) (dsh : Word)</pre></div><div class="realized-item"><div class="realized-head"><code>CGame</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">data CGame =
+    cg-num (v : Dyad)
+  | cg-node (ls : List CGame) (rs : List CGame)</pre></div><div class="realized-item"><div class="realized-head"><code>cg-canon</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">cg-canon : CGame → CGame
+cg-canon g = cg-canon-go (toNat #6) g</pre></div><div class="realized-item"><div class="realized-head"><code>go-cgt-fiber</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">go-cgt-fiber : Equiv CGame ((g0 : CGame) × fiber cg-canon g0)
+go-cgt-fiber = fiberEquiv cg-canon</pre></div><div class="realized-item"><div class="realized-head"><code>cg-mean-temp</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">cg-mean-temp : CGame → (Dyad × Dyad)
+cg-mean-temp (cg-num d) = (d , dy-zero)
+cg-mean-temp (cg-node l r) =
+  let g  = cg-node l r
+      ls = cg-left-stop g
+      rs = cg-right-stop g
+      hi = cg-pow2-ge-go (toNat #10) (dy-sub ls rs) (dy-int-pos #1)
+  in cg-thermo-bisect (toNat #10)
+       (λ tau → cg-list-max-dy (λ x → dy-sub (snd (cg-thermo-go (toNat #6) tau x)) tau) l)
+       (λ tau → cg-list-min-dy (λ x → dy-add (fst (cg-thermo-go (toNat #6) tau x)) tau) r)
+       dy-zero hi</pre></div><div class="realized-item"><div class="realized-head"><code>go-cgt-bb-prune</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">go-cgt-bb-prune :
+  (E : GoState → Nat) →
+  (InB : GoState → Type) →
+  (lb : Nat) →
+  ((s : GoState) → InB s → cg-leN lb (E s) ≡ true) →
+  (sstar : GoState) →
+  cg-leN (E sstar) lb ≡ true →
+  (s : GoState) → InB s → cg-leN (E sstar) (E s) ≡ true
+go-cgt-bb-prune E InB lb valid-lb sstar beats-lb s inb =
+  cg-leN-trans (E sstar) lb (E s) beats-lb (valid-lb s inb)</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-cg-dom-elim</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">go-thm-cg-dom-elim : cg-eq (cg-canon cg-dom-ex) cg-gote4 ≡ true
+go-thm-cg-dom-elim = refl</pre></div><div class="realized-item"><div class="realized-head"><code>go-thm-cg-sente-mean</code> <span class="realized-file">go_cgt.hypercubical</span></div><pre class="realized-src">go-thm-cg-sente-mean : dy-eq (fst (cg-mean-temp cg-sente42)) (mkDyad (%wadd cg-bias #5) #1) ≡ true
+go-thm-cg-sente-mean = refl</pre></div></details></div>
+
+<figure id="fig-cgt" class="interactive-fig">
+  <h4>Figure 4. Interactive Conway Cut-Elimination &amp; Berlekamp Thermograph Explorer (<code>cg-canon</code>, <code>cg-mean-temp</code>)</h4>
+  <div class="fig-controls">
+    <button type="button" onclick="cgtPreset('gote4')">Gote {4 | 0}</button>
+    <button type="button" onclick="cgtPreset('sente42')">Sente {4 | {2 | 0}}</button>
+    <button type="button" onclick="cgtPreset('bloated')">Bloated {4, 2, {5|-2} | 0, 3}</button>
+    <button type="button" onclick="cgtPreset('monkey')">Monkey Jump {8 | {3 | 0}}</button>
+    <span class="ctrl-hint">Inspect dominated-option removal, reversible-move bypass, and exact Berlekamp thermograph mast (<em>L<sub>t</sub></em>, <em>R<sub>t</sub></em>).</span>
+  </div>
+  <div class="cgt-layout">
+    <div class="cgt-svg-wrap">
+      <svg id="cgt-svg" width="360" height="230" viewBox="0 0 360 230"></svg>
+    </div>
+    <div class="cgt-trace" id="cgt-trace"></div>
+  </div>
+  <figcaption id="cgt-caption"></figcaption>
+</figure>
+
+</section><section id="sec-eval">
+<h2>6. Certified Solver Architecture and Empirical Benchmarks <a class="anchor-link" href="#sec-eval" title="Link to this section">#</a></h2>
+<p>To measure the concrete effect of state-space factoring across all major Go search paradigms without introducing heuristics or tuned weights, we built a bitboard C solver (<code>hx_go_solver.c</code>) cross-certified directly against the compiled cubical interaction-net runtime (<code>libcubical.so</code>) via live FFI calls across 771 tests covering @@ID<em>D</em><sub>4</sub>3@@, @@ID&#8484;<sub>2</sub>3@@, <code>cg-switch-thermo-w</code>, <code>go-bit-benson-prune</code>, and <code>go-bit-zone-warrant</code>, with exact agreement on every call. Each benchmark compares an unfactored baseline directly against the factored representation on the identical underlying search algorithm.</p>
+<p>Exact Positional-Superko Board Solving. On 1&times;1 Go, only the empty board is reachable (exact value 0, witnessed by <code>go-thm-1x1-white-after-bpass</code>). On 2&times;2 Go, unfactored negamax expands 1,265 nodes (0.0056s) to prove value +1, while the factored solver proves +1 in 280 nodes (0.0008s). On 2&times;3 Go, unfactored search times out past 20.38M nodes (&gt;12s), whereas factored search proves exact value 0 in 2,368 nodes (0.0025s, &gt;8,600x fewer nodes). On 2&times;4 Go, unfactored times out past 6.95M nodes while factored proves exact value +8 in 11,080 nodes (0.0113s). On 3&times;3 Go, unfactored times out past 4.72M nodes while factored proves exact Tromp-Taylor value +9 with opening (1,1) in 99,987 nodes (0.0578s; 56,003 nodes and 0.0400s under no-suicide). On 2&times;5 Go, factored search proves exact value +10 in 235,656 nodes (0.3388s), with 7,116 unreachable superko history entries pruned by Benson immortal stones.</p>
+<p>Exact Multi-Region Combinatorial Endgame Decomposition Search. Comparing raw full-sum alpha-beta against Conway cut-elimination plus Berlekamp thermography and multiset quotienting confirms exact value agreement across every solvable instance with exponential node collapse: 45 &rarr; 15 nodes (3.0x) on 4 regions, 709 &rarr; 68 (10.4x) on 6 regions, 27,810 &rarr; 184 (151.1x) on 8 regions, and 953,599 &rarr; 332 (2,872.3x, 0.00007s) on 10 regions. Deep 12-region and 16-region 19&times;19 endgames (&gt;10<sup>9</sup> raw nodes) solve to exact global optima (+23.00 and +33.00) in 1,053 nodes (0.00021s) and 3,103 nodes (0.00062s).</p>
+<p>Exact <code>df-pn</code> Life-and-Death Tsumego. Across eight standard corner life-and-death problems (Straight-3 B/W, Bent-4, Square-4, Bulky-5, Six-space, Corner 7-space, and Seven-space L-corner), augmenting Nagai <code>df-pn</code> with Benson early proofs and <code>Warrants</code> relevant-zone caching matches unfactored <code>df-pn</code> on 8/8 verdicts while cutting search nodes by 4.0x on Straight-3 (B), 16.0x on Bent-4 (16 &rarr; 1 node), 12.8x on Six-space (166 &rarr; 13), 18.9x on Corner 7-space (909 &rarr; 48), and 16.6x on Seven-space L-corner (266 &rarr; 16).</p>
+<p>Full-Board 9&times;9 UCT Ablations, GTP Matches, and Split-Endgame Comparison. On 9&times;9 Go at komi 5.5 (1,200 sims/move, 10 alternating games), strictly komi-preserving <em>D</em><sub>4</sub> transposition DAG sharing with stabilizer orbit deduplication (collapsing 81 opening moves to 15 canonical representatives) and Benson territory freezing achieves 6/10 (60%) win rate over unfactored UCT on identical uniform playouts while running 1.47x faster (22.40s vs. 32.87s; 12,933 DAG hits, 120,513 Benson cutoffs). Adding exact 1-liberty atari <code>Warrants</code> closure lifts the win rate to 8/10 (80%) while remaining 1.32x faster (26.05s vs. 34.28s; 172,767 Benson cutoffs). In full 9&times;9 GTP v2 matches (2,500 sims/move), pure zero-heuristic factored UCT completes full legal games against GNU Go 3.8 L10 and Pachi 12.90, while on a 9&times;9 Benson-walled four-quadrant endgame (57 settled intersections, 24 live intersections), exact decomposition certifies all four quadrant thermographs in 0.0217s and matches KataGo 1.15.3 (b18c384nbt, 18.11s) and Pachi 12.90 (0.33s) on optimal opening B9 in NW alongside GNU Go 3.8 (H1 in SE).</p>
+
+<figure id="tab-solve" class="paper-table-fig">
+  <h4>Table 2. Exact Positional-Superko Small-Board Go Solving (Unfactored vs. Factored)</h4>
+  <table class="data-table">
+    <thead>
+      <tr><th>Board</th><th>Variant</th><th>Value</th><th>Optimal</th><th>Unfactored (Time)</th><th>Factored (Time)</th><th>Reduction</th></tr>
+    </thead>
+    <tbody><tr><td>1&times;1</td><td>Tromp-Taylor</td><td>0</td><td><code>pass</code></td><td>1 (refl)</td><td>1 (refl)</td><td>exact</td></tr><tr><td>2&times;2</td><td>Tromp-Taylor</td><td>+1</td><td><code>(0,0)</code></td><td>1,265 (0.0056s)</td><td>280 (0.0008s)</td><td>4.5&times;</td></tr><tr><td>2&times;3</td><td>Tromp-Taylor</td><td>+0</td><td><code>pass</code></td><td>&gt;20,381,696 (&gt;12.0s)</td><td>2,368 (0.0025s)</td><td>&gt;8,607&times;</td></tr><tr><td>3&times;3</td><td>Tromp-Taylor</td><td>+9</td><td><code>(1,1)</code></td><td>&gt;4,718,592 (&gt;12.1s)</td><td>99,987 (0.0578s)</td><td>&gt;47&times;</td></tr><tr><td>3&times;3</td><td>No-suicide</td><td>+9</td><td><code>(1,1)</code></td><td>--- (---)</td><td>56,003 (0.0400s)</td><td>---</td></tr><tr><td>2&times;4</td><td>Tromp-Taylor</td><td>+8</td><td><code>(1,0)</code></td><td>&gt;6,946,816 (&gt;12.1s)</td><td>11,080 (0.0113s)</td><td>&gt;627&times;</td></tr><tr><td>2&times;5</td><td>Tromp-Taylor</td><td>+10</td><td><code>(1,0)</code></td><td>--- (---)</td><td>235,656 (0.3388s)</td><td>---</td></tr></tbody>
+  </table>
+</figure>
+
+<figure id="tab-endgame" class="paper-table-fig">
+  <h4>Table 3. Exact Multi-Region Combinatorial Go Endgame Decomposition Search</h4>
+  <table class="data-table">
+    <thead>
+      <tr><th>Endgame Suite</th><th>Exact Value</th><th>Raw &alpha;-&beta; (Time)</th><th>Factored (Time)</th><th>Speedup</th></tr>
+    </thead>
+    <tbody><tr><td>4-region (gote+sente)</td><td>+10.00</td><td>45 (0.0000s)</td><td>15 (0.00000s)</td><td>3.0&times;</td></tr><tr><td>6-region (Berlekamp mix)</td><td>+16.00</td><td>709 (0.0000s)</td><td>68 (0.00002s)</td><td>10.4&times;</td></tr><tr><td>8-region (9x9 split)</td><td>+20.00</td><td>27,810 (0.0007s)</td><td>184 (0.00003s)</td><td>151.1&times;</td></tr><tr><td>10-region (19x19 endgame)</td><td>+21.00</td><td>953,599 (0.0284s)</td><td>332 (0.00007s)</td><td>2872.3&times;</td></tr><tr><td>12-region (19x19 deep)</td><td>+23.00</td><td>&gt;10<sup>9</sup> (intractable)</td><td>1,053 (0.00021s)</td><td>&gt;10<sup>5</sup>&times;</td></tr><tr><td>16-region (19x19 full)</td><td>+33.00</td><td>&gt;10<sup>9</sup> (intractable)</td><td>3,103 (0.00062s)</td><td>&gt;10<sup>5</sup>&times;</td></tr></tbody>
+  </table>
+</figure>
+
+<figure id="tab-tsumego" class="paper-table-fig">
+  <h4>Table 4. Exact Nagai <code>df-pn</code> Life-and-Death Tsumego (Unfactored vs. Benson + Warrants)</h4>
+  <table class="data-table">
+    <thead>
+      <tr><th>Corner Problem</th><th>Verdict</th><th>Unfact. Nodes</th><th>Fact. Nodes</th><th>Benson</th><th>Warrants</th><th>Speedup</th></tr>
+    </thead>
+    <tbody><tr><td>Straight-3 corner (B to live)</td><td><code>ALIVE</code></td><td>4</td><td>1</td><td>1</td><td>0</td><td>4.0&times;</td></tr><tr><td>Straight-3 corner (W to kill)</td><td><code>DEAD</code></td><td>23</td><td>11</td><td>3</td><td>17</td><td>2.1&times;</td></tr><tr><td>Bent-4 corner (B to live)</td><td><code>ALIVE</code></td><td>16</td><td>1</td><td>1</td><td>0</td><td>16.0&times;</td></tr><tr><td>Square-4 corner (W to kill)</td><td><code>DEAD</code></td><td>36</td><td>35</td><td>0</td><td>15</td><td>1.0&times;</td></tr><tr><td>Bulky-5 corner (W to kill)</td><td><code>DEAD</code></td><td>191</td><td>78</td><td>19</td><td>84</td><td>2.4&times;</td></tr><tr><td>Six-space corner (B to live)</td><td><code>ALIVE</code></td><td>166</td><td>13</td><td>12</td><td>10</td><td>12.8&times;</td></tr><tr><td>Corner 7-space (W attacks)</td><td><code>ALIVE</code></td><td>909</td><td>48</td><td>16</td><td>59</td><td>18.9&times;</td></tr><tr><td>Seven-space L-corner (B live)</td><td><code>ALIVE</code></td><td>266</td><td>16</td><td>18</td><td>21</td><td>16.6&times;</td></tr></tbody>
+  </table>
+</figure>
+
+<figure id="tab-9x9" class="paper-table-fig">
+  <h4>Table 5. Full-Board 9&times;9 UCT Ablations, GTP Matches, and Benson-Split Endgame Comparison</h4>
+  <div class="sub-label">(a) Controlled 9&times;9 UCT Ablations (1,200 sims/move, 10 alternating games, komi 5.5)</div>
+  <table class="data-table" style="margin-bottom:16px">
+    <thead>
+      <tr><th>Factored Variant</th><th>Win Rate</th><th>DAG Hits</th><th>Benson Cuts</th><th>Time (Unfact / Fact)</th></tr>
+    </thead>
+    <tbody><tr><td>D4 DAG + Benson (identical playouts)</td><td>6 / 10 (60.0%)</td><td>12,933</td><td>120,513</td><td>32.87s / 22.40s</td></tr><tr><td>D4 DAG + Benson + 1-lib Warrants</td><td>8 / 10 (80.0%)</td><td>10,097</td><td>172,767</td><td>34.28s / 26.05s</td></tr></tbody>
+  </table>
+  <div class="sub-label">(b) Real GTP v2 9&times;9 Matches (2,500 sims/move, komi 5.5)</div>
+  <table class="data-table" style="margin-bottom:16px">
+    <thead>
+      <tr><th>Match (Black vs. White)</th><th>Plies</th><th>Final Score</th></tr>
+    </thead>
+    <tbody><tr><td>HX-Factored-Go vs. GNU-Go-3.8-L10</td><td>97</td><td><code>W+3.5</code></td></tr><tr><td>GNU-Go-3.8-L10 vs. HX-Factored-Go</td><td>96</td><td><code>B+75.5</code></td></tr><tr><td>HX-Factored-Go vs. Pachi-12.90</td><td>88</td><td><code>W+32.5</code></td></tr><tr><td>Pachi-12.90 vs. HX-Factored-Go</td><td>87</td><td><code>B+75.5</code></td></tr></tbody>
+  </table>
+  <div class="sub-label">(c) 9&times;9 Four-Quadrant Benson-Split Endgame (57 settled intersections; exact decomposition in 0.0217s: <strong>NW</strong> (<em>t</em>=1.0, LS=+2, RS=+0), <strong>NE</strong> (<em>t</em>=1.0, LS=+4, RS=+2), <strong>SW</strong> (<em>t</em>=0.0, LS=+0, RS=+0), <strong>SE</strong> (<em>t</em>=1.0, LS=+0, RS=-2))</div>
+  <table class="data-table">
+    <thead>
+      <tr><th>Engine</th><th>Move</th><th>Quadrant</th><th>Wall Time</th></tr>
+    </thead>
+    <tbody><tr><td>GNU Go 3.8 L10</td><td><code>H1</code></td><td>SE</td><td>0.02s</td></tr><tr><td>Pachi 12.90</td><td><code>B9</code></td><td>NW</td><td>0.33s</td></tr><tr><td>KataGo 1.15.3 (b18c384nbt)</td><td><code>B9</code></td><td>NW</td><td>18.11s</td></tr></tbody>
+  </table>
+</figure>
 
 <figure id="fig-2x2" class="interactive-fig">
-  <h4>Figure 4. Exact 11-Ply Positional Superko Principal Variation on 2&times;2 Go (Value +1)</h4>
+  <h4>Figure 5. Exact 11-Ply Positional Superko Principal Variation on 2&times;2 Go (Value +1)</h4>
   <div class="fig-controls">
     <button type="button" onclick="pvStep(-1)">&larr; Prev Ply</button>
     <input id="pv-slider" type="range" min="0" max="11" value="9" oninput="pvRender(parseInt(this.value,10))">
@@ -588,14 +658,13 @@ go-thm-area-additive-black-wall-3x3 = refl</pre></div></details></div>
 </figure>
 
 </section><section id="sec-discussion">
-<h2>7. Discussion and Open Directions <a class="anchor-link" href="#sec-discussion" title="Link to this section">#</a></h2>
-<p>Specifying Go cleanly as a formal mathematical object and factoring its state space exposes the exact boundary between what follows deductively from the rules and what remains coupled. Dihedral joint-(board, history) quotienting, Benson fixed-point contraction, and boundary-typed causal component splitting are completely lossless and parameter-free. Two natural extensions complete the bridge to full 9&times;9 and 19&times;19 play: (1) combinatorial thermography for combining non-zero-temperature values across independent boundary-typed subgames under alternating move turns, and (2) exact causal context-fiber compression (<code>lib/compress.hypercubical</code>) over unsettled early-game regions prior to barrier formation, replacing ad-hoc online heuristics with unified observation-fiber refinement.</p>
+<h2>7. Discussion <a class="anchor-link" href="#sec-discussion" title="Link to this section">#</a></h2>
+<p>Specifying Go cleanly as a formal mathematical object and factoring its state space exposes the exact boundary between what follows deductively from the rules and what remains coupled. Dihedral and color-swap quotients, symmetric Disjoint-Fiber Superko warrants, Benson fixed-point contraction, boundary-typed causal component splitting, Conway cut-elimination, and Berlekamp thermography are completely lossless and parameter-free. Every downstream algorithm tested — exact Positional-Superko minimax, multi-region combinatorial endgame search, proof-number life-and-death search, and 9&times;9 Monte Carlo tree search — gains orders-of-magnitude efficiency or direct structural acceleration simply by running on the factored quotient representation rather than re-discovering symmetry, immortality, and independence inside an unfactored tree.</p>
 </section>
   </main>
 </div>
 
 <script>
-// Exact browser realization of go_rules.hypercubical + go_factor.hypercubical
 const EMPTY = 0, BLACK = 1, WHITE = 2;
 
 function gridAdj(n) {
@@ -750,7 +819,6 @@ function drawBoardSVG(svgEl, n, b, opts = {}) {
   const step = n > 1 ? (size - 2 * pad) / (n - 1) : 0;
   const rStone = Math.min(step * 0.42 || 22, 22);
   let out = `<rect x="0" y="0" width="${size}" height="${size}" rx="5" fill="#e7c98f"/>`;
-  // Cell shading
   if (opts.cellFills) {
     const half = step ? step * 0.48 : size * 0.42;
     for (let v = 0; v < n * n; v++) {
@@ -760,13 +828,11 @@ function drawBoardSVG(svgEl, n, b, opts = {}) {
       out += `<rect x="${cx - half}" y="${cy - half}" width="${2 * half}" height="${2 * half}" fill="${fill}" rx="2"/>`;
     }
   }
-  // Grid lines
   for (let i = 0; i < n; i++) {
     const p = pad + i * step;
     out += `<line x1="${pad}" y1="${p}" x2="${pad + (n - 1) * step}" y2="${p}" stroke="#5b4928" stroke-width="1"/>`;
     out += `<line x1="${p}" y1="${pad}" x2="${p}" y2="${pad + (n - 1) * step}" stroke="#5b4928" stroke-width="1"/>`;
   }
-  // Stones & markers
   for (let v = 0; v < n * n; v++) {
     const cx = pad + (v % n) * step, cy = pad + Math.floor(v / n) * step;
     if (b[v] === BLACK) {
@@ -824,7 +890,7 @@ function d4Render() {
     grid.appendChild(card);
   }
   document.getElementById('d4-caption').innerHTML =
-    `This board generates an orbit of <strong>${distinct}</strong> distinct 3&times;3 boards (stabilizer order ${8 / distinct}), all mapping to the single canonical representative <code>${D4_NAMES[canonIdx]}</code> under <code>canon-d4-board</code>.`;
+    `This board generates an orbit of <strong>${distinct}</strong> distinct 3&times;3 boards (stabilizer order ${8 / distinct}), all mapping to the canonical representative <code>${D4_NAMES[canonIdx]}</code> under <code>canon-d4-board</code>.`;
 }
 
 // ===== Figure 2: Benson Fixed-Point Contractor =====
@@ -874,6 +940,16 @@ function splitPreset(k) {
   } else if (k === '3x3b') {
     splN = 3; splUseFixedWall = true;
     splBoard = [1,0,0, 1,1,1, 0,0,0];
+  } else if (k === '9x9quad') {
+    splN = 9; splUseFixedWall = false;
+    const rows = [
+      "..BBBBBB.", "W.BB.BB..", "WWWBBBWWW", ".WWBBBWW.", "WWWBBBWWW",
+      ".WWBBBWW.", "WWWBBBWWW", "W.BB.BBWW", "W.BBBBB.W"
+    ];
+    splBoard = new Array(81).fill(0);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+      splBoard[r * 9 + c] = rows[r][c] === 'B' ? BLACK : (rows[r][c] === 'W' ? WHITE : EMPTY);
+    }
   } else {
     splN = 9; splUseFixedWall = false;
     splBoard = new Array(81).fill(0);
@@ -915,7 +991,110 @@ function splitRender() {
     `Settled barrier removes <strong>${ib.size + iw.size}</strong> vertices, partitioning the remaining <strong>${live.length}</strong> live vertices into <strong>${comps.length}</strong> causally independent boundary-typed component(s) of sizes [${sizes.join(', ')}]. State-space exponent contracts from 3<sup>${splN*splN}</sup> (10<sup>${logRaw}</sup>) &rarr; 3<sup>${live.length}</sup> (10<sup>${logLive}</sup>) &rarr; max factor 3<sup>${sizes.length ? Math.max(...sizes) : 0}</sup> (10<sup>${logMax}</sup>). Full-board Tromp-Taylor area: Black ${area.ba}, White ${area.wa}, Dame ${area.dame}.`;
 }
 
-// ===== Figure 4: Exact 2x2 Positional Superko PV Stepper =====
+// ===== Figure 4: Interactive Conway Cut-Elimination & Berlekamp Thermograph Explorer =====
+const CGT_PRESETS = {
+  gote4: {
+    name: 'Gote {4 | 0}',
+    raw: '{ 4 | 0 }',
+    canon: '{ 4 | 0 }',
+    steps: [
+      'Already canonical: single Left option 4 and single Right option 0.',
+      'Left stop LS = 4, Right stop RS = 0.',
+      'Thermograph walls meet at t = 2 with mast at mean m = 2.'
+    ],
+    ls: 4, rs: 0, mean: 2, temp: 2,
+    leftWall: [[4, 0], [2, 2], [2, 4.2]],
+    rightWall: [[0, 0], [2, 2]],
+    xmax: 9, tmax: 4.5
+  },
+  sente42: {
+    name: 'Sente {4 | {2 | 0}}',
+    raw: '{ 4 | { 2 | 0 } }',
+    canon: '{ 4 | { 2 | 0 } }',
+    steps: [
+      'Right option {2 | 0} has Left stop 2 and Right stop 0 (mean 1, temp 1).',
+      'Right wall stays vertical at x = 2 up to t = 1, then bends right with slope +1.',
+      'Walls intersect at temperature t = 3/2 = 1.5 and mean m = 5/2 = 2.5.'
+    ],
+    ls: 4, rs: 2, mean: 2.5, temp: 1.5,
+    leftWall: [[4, 0], [2.5, 1.5], [2.5, 4.2]],
+    rightWall: [[2, 0], [2, 1], [2.5, 1.5]],
+    xmax: 9, tmax: 4.5
+  },
+  bloated: {
+    name: 'Bloated {4, 2, {5|-2} | 0, 3}',
+    raw: '{ 4, 2, { 5 | -2 } | 0, 3 }',
+    canon: '{ 4 | 0 }',
+    steps: [
+      'Dominated Left option: 2 &le; 4 &rarr; delete 2.',
+      'Dominated Right option: 3 &ge; 0 &rarr; delete 3.',
+      'Reversible Left option: {5 | -2} has Right response -2 &le; G &rarr; bypass {5 | -2} with its empty Left options.',
+      'Cut-eliminated canonical form collapses identically to {4 | 0} (mean = 2, temp = 2).'
+    ],
+    ls: 4, rs: 0, mean: 2, temp: 2,
+    leftWall: [[4, 0], [2, 2], [2, 4.2]],
+    rightWall: [[0, 0], [2, 2]],
+    xmax: 9, tmax: 4.5
+  },
+  monkey: {
+    name: 'Monkey Jump {8 | {3 | 0}}',
+    raw: '{ 8 | { 3 | 0 } }',
+    canon: '{ 8 | { 3 | 0 } }',
+    steps: [
+      'Right subgame {3 | 0} has mean 3/2 and temperature 3/2.',
+      'Right wall rises vertically at x = 3 until t = 1.5, then slopes right.',
+      'Meets Left wall (8 - t) at temperature t = 3.25 and mean m = 4.75.'
+    ],
+    ls: 8, rs: 3, mean: 4.75, temp: 3.25,
+    leftWall: [[8, 0], [4.75, 3.25], [4.75, 4.2]],
+    rightWall: [[3, 0], [3, 1.5], [4.75, 3.25]],
+    xmax: 9, tmax: 4.5
+  }
+};
+
+function cgtPreset(k) {
+  const p = CGT_PRESETS[k];
+  const svg = document.getElementById('cgt-svg');
+  const W = 360, H = 230, padL = 38, padR = 16, padT = 18, padB = 34;
+  const sx = x => padL + (x / p.xmax) * (W - padL - padR);
+  const sy = t => (H - padB) - (t / p.tmax) * (H - padT - padB);
+  let out = `<rect x="0" y="0" width="${W}" height="${H}" rx="4" fill="#fcfbf8"/>`;
+  // Grid & axes
+  for (let x = 0; x <= p.xmax; x++) {
+    const px = sx(x);
+    out += `<line x1="${px}" y1="${padT}" x2="${px}" y2="${H - padB}" stroke="#ece7dc" stroke-width="1"/>`;
+    out += `<text x="${px}" y="${H - padB + 14}" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#5a574f">${x}</text>`;
+  }
+  for (let t = 0; t <= 4; t++) {
+    const py = sy(t);
+    out += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="#ece7dc" stroke-width="1"/>`;
+    out += `<text x="${padL - 8}" y="${py + 3}" text-anchor="end" font-family="sans-serif" font-size="10" fill="#5a574f">${t}</text>`;
+  }
+  out += `<line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#5a574f" stroke-width="1.2"/>`;
+  out += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#5a574f" stroke-width="1.2"/>`;
+  out += `<text x="${(padL + W - padR)/2}" y="${H - 5}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#5a574f">Score value</text>`;
+  out += `<text x="12" y="${(padT + H - padB)/2}" text-anchor="middle" transform="rotate(-90 12 ${(padT + H - padB)/2})" font-family="sans-serif" font-size="11" fill="#5a574f">Temp t</text>`;
+  // Shaded thermograph body
+  const polyPts = p.leftWall.slice(0, 2).concat(p.rightWall.slice().reverse()).map(pt => `${sx(pt[0])},${sy(pt[1])}`).join(' ');
+  out += `<polygon points="${polyPts}" fill="rgba(26, 79, 139, 0.14)"/>`;
+  // Left wall + mast
+  const lPath = p.leftWall.map((pt, i) => `${i ? 'L' : 'M'}${sx(pt[0])},${sy(pt[1])}`).join(' ');
+  const rPath = p.rightWall.map((pt, i) => `${i ? 'L' : 'M'}${sx(pt[0])},${sy(pt[1])}`).join(' ');
+  out += `<path d="${lPath}" fill="none" stroke="#1a4f8b" stroke-width="2.5"/>`;
+  out += `<path d="${rPath}" fill="none" stroke="#b5302a" stroke-width="2.5"/>`;
+  out += `<circle cx="${sx(p.mean)}" cy="${sy(p.temp)}" r="4" fill="#1b1a17"/>`;
+  out += `<text x="${sx(p.mean) + 7}" y="${sy(p.temp) - 4}" font-family="sans-serif" font-size="11" font-weight="600" fill="#1b1a17">m=${p.mean}, t=${p.temp}</text>`;
+  svg.innerHTML = out;
+
+  document.getElementById('cgt-trace').innerHTML =
+    `<div class="cgt-step"><strong>Input:</strong> <code>${p.raw}</code></div>` +
+    `<div class="cgt-step"><strong>Canonical (<code>cg-canon</code>):</strong> <code>${p.canon}</code></div>` +
+    p.steps.map((s, i) => `<div class="cgt-step">${i + 1}. ${s}</div>`).join('');
+  document.getElementById('cgt-caption').innerHTML =
+    `Exact thermograph for <strong>${p.name}</strong>: Left stop LS = <strong>${p.ls}</strong>, Right stop RS = <strong>${p.rs}</strong>, mean <em>m</em>(<em>G</em>) = <strong>${p.mean}</strong>, temperature <em>t</em>(<em>G</em>) = <strong>${p.temp}</strong>. Blue curve = Left wall <em>L<sub>t</sub></em>(<em>G</em>) and mast; red curve = Right wall <em>R<sub>t</sub></em>(<em>G</em>).`;
+}
+
+// ===== Figure 5: Exact 2x2 Positional Superko PV Stepper =====
 const PV_MOVES = [
   {ply: 0, side: 0, mv: 'Start', b: [0,0,0,0], note: 'Initial empty 2&times;2 board. Exact value under Positional Superko is +1 for Black.'},
   {ply: 1, side: 1, mv: 'B:(0,0)', b: [1,0,0,0], note: 'Black opens at (0,0) (all 4 corners lie in one D<sub>4</sub> orbit).'},
@@ -966,10 +1145,10 @@ function pvRender(idx) {
   document.getElementById('pv-caption').innerHTML = st.note;
 }
 
-// Initialize all interactive figures
 d4SetPreset('asym3');
 bensonPreset('2eyes');
-splitPreset('9x9wall');
+splitPreset('9x9quad');
+cgtPreset('bloated');
 pvRender(9);
 </script>
 </body>
