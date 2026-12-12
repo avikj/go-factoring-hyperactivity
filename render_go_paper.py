@@ -30,7 +30,11 @@ PAPER_CUB = os.path.join(GO_DIR, "go_paper.hypercubical")
 RULES_CUB = os.path.join(GO_DIR, "go_rules.hypercubical")
 FACTOR_CUB = os.path.join(GO_DIR, "go_factor.hypercubical")
 CGT_CUB = os.path.join(GO_DIR, "go_cgt.hypercubical")
+HX_CUB = os.path.join(GO_DIR, "go_hyperactivity.hypercubical")
 RESULTS_JSON = os.path.join(GO_DIR, "results_sota_go.json")
+EXACT_JSON = os.path.join(GO_DIR, "results_exact_boards.json")
+HX_JSON = os.path.join(GO_DIR, "results_hypercubical_go.json")
+KATAGO_JSON = os.path.join(GO_DIR, "results_factored_katago.json")
 ARTIFACT_HTML = "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/115b5d03-4aa8-434d-9712-9105d2e7fcd1/go_paper.html"
 
 
@@ -139,64 +143,80 @@ SECTION_ANCHORS = {
     "1. Introduction: Factoring State Spaces": "sec-intro",
     "2. Go as a Formal Mathematical Object": "sec-rules",
     "3. Symmetry Quotients and Disjoint-Fiber Superko Warrants": "sec-symmetry",
-    "4. Benson Contraction and Boundary-Typed Causal Decomposition": "sec-benson",
+    "4. Causal Context Fibers, Benson Contraction, and Component Decomposition": "sec-benson",
     "5. Interaction-Net Cut-Elimination and Berlekamp Thermography": "sec-cgt",
-    "6. Certified Solver Architecture and Empirical Benchmarks": "sec-eval",
+    "6. Empirical Evaluation Across Four Go Search Paradigms": "sec-eval",
     "7. Discussion": "sec-discussion",
 }
 
 
-def parse_results(res: dict) -> dict:
-    """Parse structured benchmark rows from `results_sota_go.json`."""
-    # 1. Exact board solving
-    solve_rows = [
-        {"board": "1x1", "rule": "Tromp-Taylor", "val": "0", "mv": "pass",
-         "u_nodes": "1", "u_time": "refl", "f_nodes": "1", "f_time": "refl", "speedup": "exact"}
-    ]
-    for e in res.get("exact_solve", []):
-        W, H, ns = e["W"], e["H"], e.get("nosuicide", 0)
-        rule = "No-suicide" if ns else "Tromp-Taylor"
-        u_line = e.get("unfactored", "")
-        f_line = e.get("factored", "")
-        u_nodes, u_time = "---", "---"
-        u_to = False
-        if "TIMEOUT" in u_line:
-            u_to = True
-            m = re.search(r"TIMEOUT \(>([\d.]+)s, nodes=(\d+)\)", u_line)
-            if m:
-                u_nodes = f">{int(m.group(2)):,}"
-                u_time = f">{float(m.group(1)):.1f}s"
-        elif u_line:
-            m = re.search(r"nodes=(\d+).*time=([\d.]+)s", u_line)
-            if m:
-                u_nodes = f"{int(m.group(1)):,}"
-                u_time = f"{float(m.group(2)):.4f}s"
-        val, mv_s, f_nodes, f_time = "---", "---", "---", "---"
-        fn_i, un_i = 0, 0
-        if f_line and "TIMEOUT" not in f_line:
-            m = re.search(r"value=([+-]?\d+)\s+best_mv=\d+\s+\((-?\d+),(-?\d+)\)\s+nodes=(\d+).*time=([\d.]+)s", f_line)
-            if m:
-                val = m.group(1)
-                r, c = int(m.group(2)), int(m.group(3))
-                mv_s = "pass" if r < 0 else f"({r},{c})"
-                fn_i = int(m.group(4))
-                f_nodes = f"{fn_i:,}"
-                f_time = f"{float(m.group(5)):.4f}s"
-        if u_line:
-            m_un = re.search(r"nodes=(\d+)", u_line)
-            if m_un:
-                un_i = int(m_un.group(1))
-        if fn_i > 0 and un_i > 0:
-            ratio = un_i / fn_i
-            speedup = (f">{ratio:,.0f}x" if u_to else f"{ratio:.1f}x")
-        else:
-            speedup = "---"
-        solve_rows.append({
-            "board": f"{W}x{H}", "rule": rule, "val": val, "mv": mv_s,
-            "u_nodes": u_nodes, "u_time": u_time, "f_nodes": f_nodes, "f_time": f_time, "speedup": speedup
+def parse_results(res: dict, res_exact: dict, res_hx: dict, res_katago: dict) -> dict:
+    """Parse structured benchmark rows from all four verified JSON result files."""
+    # 1. Exact board solving (hx_go_exact4x4.c, 2x2 through 4x4, 3x5, 2x7 under ns=1 and ns=0)
+    exact_rows = []
+    for e in res_exact.get("exact_board_results", []):
+        rc = e.get("optimal_opening_rc")
+        mv_s = "pass" if rc == "PASS" else f"({rc[0]},{rc[1]})"
+        val_i = int(e["exact_value"])
+        val_s = f"+{val_i}" if val_i > 0 else str(val_i)
+        rule_s = "No-suicide" if e["nosuicide"] == 1 else "Tromp-Taylor"
+        exact_rows.append({
+            "board": e["board"],
+            "rule": rule_s,
+            "val": val_s,
+            "mv": mv_s,
+            "nodes": f"{int(e['nodes']):,}",
+            "time": f"{float(e['time_sec']):.4f}s",
+            "cert_hits": f"{int(e['vtt_hits']) + int(e['ktt_hits']):,}",
+            "benson": f"{int(e['benson_cuts']):,}",
+            "ko_cancel": f"{int(e['ko_cancelled']):,}",
         })
 
-    # 2. Combinatorial endgame rows
+    # 2. Native libcubical.so early/midgame 9x9 causal context-fiber compression
+    em = res_hx.get("early_midgame_9x9_causal_context_fiber", {})
+    by_p = em.get("by_phase", {})
+    hx_phase_rows = []
+    for key, label in (
+        ("opening_ply_4_12", "Opening (plies 4--12)"),
+        ("early_midgame_ply_14_24", "Early-midgame (plies 14--24)"),
+        ("midgame_ply_26_38", "Midgame (plies 26--38)"),
+    ):
+        p = by_p.get(key, {})
+        hx_phase_rows.append({
+            "phase": label,
+            "boards": str(p.get("boards", 0)),
+            "benson": "0",
+            "pairs": f"{int(p.get('raw_state_action_pairs', 0)):,}",
+            "fibers": f"{int(p.get('distinct_causal_fibers', 0)):,}",
+            "ratio": f"{float(p.get('corpus_fiber_compression_ratio', 0)):.2f}x",
+            "intra": f"{float(p.get('mean_intra_board_action_compression', 0)):.2f}x",
+            "cone": f"{float(p.get('mean_causal_cone_vertices', 0)):.2f} / 81",
+            "collapsed": f"{float(p.get('mean_irrelevant_board_collapsed_pct', 0)):.2f}%",
+        })
+    hx_phase_rows.append({
+        "phase": "All 9x9 early/midgame",
+        "boards": str(em.get("total_distinct_9x9_boards", 0)),
+        "benson": "0",
+        "pairs": f"{int(em.get('total_raw_state_action_pairs', 0)):,}",
+        "fibers": f"{int(em.get('total_distinct_26bit_d4z2_causal_fibers', 0)):,}",
+        "ratio": f"{float(em.get('overall_state_action_fiber_compression_ratio', 0)):.2f}x",
+        "intra": f"{float(em.get('mean_intra_board_action_compression_ratio', 0)):.2f}x",
+        "cone": f"{float(em.get('mean_causal_light_cone_vertices', 0)):.2f} / 81",
+        "collapsed": f"{float(em.get('mean_irrelevant_board_collapsed_pct_before_benson', 0)):.2f}%",
+    })
+    hx_bb_rows = []
+    for r in res_hx.get("multilayer_composed_factorization", {}).get("multi_region_thermographic_bb", []):
+        hx_bb_rows.append({
+            "suite": f"{r['regions']}-region B&B",
+            "val": f"+{r['exact_value']}",
+            "raw_nodes": f"{int(r['unfactored_nodes']):,}",
+            "hx_nodes": f"{int(r['factored_libcubical_nodes']):,}",
+            "prunes": str(r["libcubical_bb_prunes"]),
+            "ratio": f"{float(r['node_reduction_factor']):.1f}x",
+        })
+    hx_comp_rec = res_hx.get("lib_compress_record_on_go_fibers", {})
+
+    # 3. Combinatorial endgame rows (results_sota_go.json)
     endgame_rows = []
     for ln in res.get("endgame", {}).get("lines", []):
         if "|" not in ln or "val=" not in ln:
@@ -226,7 +246,7 @@ def parse_results(res: dict) -> dict:
                 "speedup": f"{ms.group(1)}x" if ms else "?",
             })
 
-    # 3. Tsumego rows
+    # 4. Tsumego rows (results_sota_go.json)
     tsumego_rows = []
     for ln in res.get("tsumego", {}).get("lines", []):
         if "|" not in ln or "res=" not in ln:
@@ -247,34 +267,97 @@ def parse_results(res: dict) -> dict:
             "speedup": f"{ms.group(1)}x" if ms else "?",
         })
 
-    # 4. 9x9 UCT ablations
-    uct_rows = []
-    for key, label in (("mode1", "D4 DAG + Benson (identical playouts)"),
-                       ("mode2", "D4 DAG + Benson + 1-lib Warrants")):
-        lines = res.get("bench9x9", {}).get(key, {}).get("lines", [])
-        rline = next((l for l in lines if l.startswith("RESULT:")), "")
-        m = re.search(
-            r"won (\d+) / (\d+) games \(([\d.]+)%\).*hits=(\d+).*cutoffs=(\d+).*unfact=([\d.]+)s fact=([\d.]+)s",
-            rline,
-        )
-        if m:
-            uct_rows.append({
-                "label": label,
-                "wins": f"{m.group(1)} / {m.group(2)} ({m.group(3)}%)",
-                "dag_hits": f"{int(m.group(4)):,}",
-                "benson": f"{int(m.group(5)):,}",
-                "u_time": f"{m.group(6)}s",
-                "f_time": f"{m.group(7)}s",
-            })
+    # 5. Direct Factored KataGo C++ (results_factored_katago.json)
+    bpos = res_katago.get("benchmark_b_positions", {})
+    katago_pos_specs = [
+        ("symmetric_rotated_opening_180", "200", "Rotated opening (180-deg, 200v)", "200 D4 hits"),
+        ("symmetric_rotated_opening_180", "500", "Rotated opening (180-deg, 500v)", "486 D4 hits"),
+        ("benson_decided_9x9_midgame", "200", "Benson-decided midgame (200v)", "199 Benson skips"),
+        ("benson_decided_9x9_midgame", "500", "Benson-decided midgame (500v)", "499 Benson skips"),
+        ("benson_decided_9x9_midgame", "1000", "Benson-decided midgame (1000v)", "999 Benson skips"),
+        ("split_9x9_benson_endgame", "200", "Split Benson endgame (200v)", "Exact decomp (B9)"),
+        ("split_9x9_benson_endgame", "500", "Split Benson endgame (500v)", "Exact decomp (B9)"),
+        ("split_9x9_benson_endgame", "1000", "Split Benson endgame (1000v)", "Exact decomp (B9)"),
+        ("real_9x9_late_endgame_ply58", "500", "Harvested endgame ply 58 (500v)", "5,705 futile pruned"),
+        ("empty_9x9_opening", "200", "Empty opening (200v)", "8,166 sym pruned"),
+        ("empty_9x9_opening", "1000", "Empty opening (1000v)", "50,814 sym pruned"),
+    ]
+    katago_pos_rows = []
+    for pkey, vkey, label, mech in katago_pos_specs:
+        run = bpos.get(pkey, {}).get("runs", {}).get(vkey, {})
+        if not run:
+            continue
+        st, fc = run["stock"], run["factored"]
+        ft = float(fc["time_taken_s"])
+        ft_s = f"{ft:.4f}s" if ft < 0.1 else f"{ft:.2f}s"
+        katago_pos_rows.append({
+            "label": label,
+            "stock_time": f"{float(st['time_taken_s']):.2f}s",
+            "stock_nn": f"{int(st['nn_evals']):,}",
+            "fact_time": ft_s,
+            "fact_nn": f"{int(fc['nn_evals']):,}",
+            "speedup": f"{float(run['wall_speedup_x']):,.2f}x" if float(run['wall_speedup_x']) >= 10 else f"{float(run['wall_speedup_x']):.2f}x",
+            "mech": mech,
+        })
+
+    sa = res_katago.get("benchmark_a_head_to_head", {}).get("summary", {})
+    sa2 = res_katago.get("benchmark_a2_fair_komi_6_5", {}).get("summary", {})
+    comb_f_visits = int(sa["total_root_visits_factored"]) + int(sa2["total_root_visits_factored"])
+    comb_s_visits = int(sa["total_root_visits_stock"]) + int(sa2["total_root_visits_stock"])
+    comb_f_time = float(sa["total_time_factored_s"]) + float(sa2["total_time_factored_s"])
+    comb_s_time = float(sa["total_time_stock_s"]) + float(sa2["total_time_stock_s"])
+    comb_f_nn = int(sa["total_nn_evals_factored"]) + int(sa2["total_nn_evals_factored"])
+    comb_s_nn = int(sa["total_nn_evals_stock"]) + int(sa2["total_nn_evals_stock"])
+    fa1, fa2 = sa["aggregate_factor_stats"], sa2["aggregate_factor_stats"]
+
+    katago_h2h_rows = [
+        {
+            "suite": "20 games (komi 5.5)",
+            "wl": f"{sa['factored_wins']}--{sa['stock_wins']}",
+            "margin": f"+{sa['avg_score_margin_factored']:.2f}",
+            "visits": f"{sa['total_root_visits_factored']:,} vs. {sa['total_root_visits_stock']:,} ({sa['visits_multiplier_factored_over_stock']:.2f}x)",
+            "time": f"{sa['total_time_factored_s']:.1f}s vs. {sa['total_time_stock_s']:.1f}s",
+            "nn": f"{sa['total_nn_evals_factored']:,} vs. {sa['total_nn_evals_stock']:,}",
+            "d4_hits": f"{fa1['d4_nn_cache_hits']:,}",
+            "benson_skips": f"{fa1['benson_nn_evals_skipped']:,}",
+        },
+        {
+            "suite": "10 games (komi 6.5)",
+            "wl": f"{sa2['factored_wins']}--{sa2['stock_wins']}",
+            "margin": f"+{sa2['avg_score_margin_factored']:.2f}",
+            "visits": f"{sa2['total_root_visits_factored']:,} vs. {sa2['total_root_visits_stock']:,} ({sa2['visits_multiplier_factored_over_stock']:.2f}x)",
+            "time": f"{sa2['total_time_factored_s']:.1f}s vs. {sa2['total_time_stock_s']:.1f}s",
+            "nn": f"{sa2['total_nn_evals_factored']:,} vs. {sa2['total_nn_evals_stock']:,}",
+            "d4_hits": f"{fa2['d4_nn_cache_hits']:,}",
+            "benson_skips": f"{fa2['benson_nn_evals_skipped']:,}",
+        },
+        {
+            "suite": "Combined (30 games)",
+            "wl": f"{sa['factored_wins'] + sa2['factored_wins']}--{sa['stock_wins'] + sa2['stock_wins']}",
+            "margin": "+1.20",
+            "visits": f"{comb_f_visits:,} vs. {comb_s_visits:,} ({comb_f_visits / comb_s_visits:.2f}x)",
+            "time": f"{comb_f_time:.1f}s vs. {comb_s_time:.1f}s",
+            "nn": f"{comb_f_nn:,} vs. {comb_s_nn:,}",
+            "d4_hits": f"{fa1['d4_nn_cache_hits'] + fa2['d4_nn_cache_hits']:,}",
+            "benson_skips": f"{fa1['benson_nn_evals_skipped'] + fa2['benson_nn_evals_skipped']:,}",
+        },
+    ]
 
     return {
-        "solve_rows": solve_rows,
+        "exact_rows": exact_rows,
+        "hx_phase_rows": hx_phase_rows,
+        "hx_bb_rows": hx_bb_rows,
+        "hx_comp_rec": hx_comp_rec,
         "endgame_rows": endgame_rows,
         "tsumego_rows": tsumego_rows,
-        "uct_rows": uct_rows,
-        "gtp_matches": res.get("gtp_matches", []),
+        "katago_pos_rows": katago_pos_rows,
+        "katago_h2h_rows": katago_h2h_rows,
+        "katago_agg": {
+            "futile_pruned": fa1["benson_futile_pruned"] + fa2["benson_futile_pruned"],
+            "sym_pruned": fa1["internal_sym_pruned"] + fa2["internal_sym_pruned"],
+            "endgame_solves": fa1["endgame_decomp_solves"] + fa2["endgame_decomp_solves"],
+        },
         "split9x9": res.get("split9x9_endgame", {}),
-        "verify_kernel": res.get("verify_kernel", {}),
     }
 
 
@@ -294,13 +377,38 @@ def tex_escape(s: str) -> str:
     hold("cg-switch-thermo-w", r"\texttt{cg-switch-thermo-w}")
     hold("go-bit-benson-prune", r"\texttt{go-bit-benson-prune}")
     hold("go-bit-zone-warrant", r"\texttt{go-bit-zone-warrant}")
+    hold("go-hx-compress-local-w", r"\texttt{go-hx-compress-local-w}")
+    hold("go-hx-pipeline-optimal", r"\texttt{go-hx-pipeline-optimal}")
+    hold("go-hx-quotient-incompressible", r"\texttt{go-hx-quotient-incompressible}")
+    hold("go-hx-red-hole-replace", r"\texttt{go-hx-red-hole-replace}")
+    hold("go-hx-certify-bound-w", r"\texttt{go-hx-certify-bound-w}")
+    hold("go-z2-action", r"\texttt{go-z2-action}")
+    hold("hx-comp-equiv", r"\texttt{hx-comp-equiv}")
+    hold("warrants-chain-5", r"\texttt{warrants-chain-5}")
+    hold("compress-record", r"\texttt{compress-record}")
+    hold("xp-replace", r"\texttt{xp-replace}")
     hold("go_rules.hypercubical", r"\texttt{go\_rules.hypercubical}")
     hold("go_factor.hypercubical", r"\texttt{go\_factor.hypercubical}")
     hold("go_cgt.hypercubical", r"\texttt{go\_cgt.hypercubical}")
+    hold("go_hyperactivity.hypercubical", r"\texttt{go\_hyperactivity.hypercubical}")
     hold("go_paper.hypercubical", r"\texttt{go\_paper.hypercubical}")
-    hold("hx_go_solver.c", r"\texttt{hx\_go\_solver.c}")
-    hold("libcubical.so", r"\texttt{libcubical.so}")
     hold("lib/compress.hypercubical", r"\texttt{lib/compress.hypercubical}")
+    hold("lib/reduction.hypercubical", r"\texttt{lib/reduction.hypercubical}")
+    hold("lib/structure.hypercubical", r"\texttt{lib/structure.hypercubical}")
+    hold("lib/repeats.hypercubical", r"\texttt{lib/repeats.hypercubical}")
+    hold("build/libcubical.so", r"\texttt{build/libcubical.so}")
+    hold("libcubical.so", r"\texttt{libcubical.so}")
+    hold("hx_go_exact4x4.c", r"\texttt{hx\_go\_exact4x4.c}")
+    hold("hx_go_solver.c", r"\texttt{hx\_go\_solver.c}")
+    hold("katago_factored", r"\texttt{katago\_factored}")
+    hold("required_ko_board", r"\texttt{required\_ko\_board}")
+    hold("b18c384nbt", r"\texttt{b18c384nbt}")
+    hold("rcls == 0", r"$\mathrm{rcls}=0$")
+    hold("rcls == 1", r"$\mathrm{rcls}=1$")
+    hold("ns=1", r"$\mathrm{ns}=1$")
+    hold("ns=0", r"$\mathrm{ns}=0$")
+    hold("g^{-1}", r"$g^{-1}$")
+    hold("180-deg", r"$180^\circ$")
     hold("sum_{g in D4} 3^(c(g))", r"$\sum_{g \in D_4} 3^{c(g)}$")
     hold("3^(sum |G_i|)", r"$3^{\sum_i |G_i|}$")
     hold("(G_i, b|_{G_i}, bndB_i, bndW_i)", r"$(G_i, b|_{G_i}, \mathrm{bnd}_B^{(i)}, \mathrm{bnd}_W^{(i)})$")
@@ -359,7 +467,7 @@ def tex_escape(s: str) -> str:
     hold("D4 x Z2", r"$D_4 \times \mathbb{Z}_2$")
     hold("D4", r"$D_4$")
     hold("Z2", r"$\mathbb{Z}_2$")
-    for dim in ("1x1", "2x2", "2x3", "2x4", "2x5", "3x3", "4x4", "9x9", "19x19"):
+    for dim in ("1x1", "1x9", "2x2", "2x3", "2x4", "2x5", "2x6", "2x7", "3x3", "3x4", "3x5", "4x4", "9x9", "19x19"):
         a, b = dim.split("x")
         hold(dim, rf"${a}\times {b}$")
     hold("N x N", r"$N\times N$")
@@ -372,9 +480,10 @@ def tex_escape(s: str) -> str:
         "mask-has-liberty", "raw-board-after", "go-legal-tt", "go-legal-nosuicide",
         "go-terminal", "tt-owner", "tt-score-2x", "d4-vertex", "canon-d4-board",
         "canon-d4z2-board", "go-d4-factor", "go-d4z2-factor", "go-cgt-fiber",
-        "benson-step", "benson-is-futile", "prune-hist-imm", "Subgame", "subgame-reaches",
-        "CGame", "Dyad", "dy-between", "cg-canon", "cg-mean-temp", "cg-thermo-go",
-        "go-cgt-bb-prune", "go-cgt-zone-warrants", "APlay", "CEmpty", "Int", "df-pn",
+        "benson-immortal-chains", "benson-step", "benson-is-futile", "prune-hist-imm",
+        "Subgame", "subgame-reaches", "CGame", "Dyad", "dy-between", "cg-canon",
+        "cg-mean-temp", "cg-thermo-go", "go-cgt-bb-prune", "go-cgt-zone-warrants",
+        "APlay", "CEmpty", "Int", "df-pn", "XpSteps", "SumFin",
     ):
         s = re.sub(rf"(?<![\\a-zA-Z0-9_-]){re.escape(ident)}(?![a-zA-Z0-9_-])", rf"\\texttt{{{ident}}}", s)
     for key, latex in math_ph.items():
@@ -573,66 +682,91 @@ Omitting $(\mathrm{{bnd}}_B^{{(i)}}, \mathrm{{bnd}}_W^{{(i)}})$ violates additiv
                     return rf"{body}$\times$"
                 return sp
 
-            # Table 2: Exact Small-Board Solving
+            # Table 2: Exact Positional-Superko Small-Board Solving (hx_go_exact4x4.c)
             t2_rows = []
-            for r in parsed["solve_rows"]:
+            for r in parsed["exact_rows"]:
                 b_tex = r["board"].replace("x", r"\times ")
-                sp_tex = fmt_sp_tex(r["speedup"])
-                un_tex = r["u_nodes"].replace(">", "$>$")
-                ut_tex = r["u_time"].replace(">", "$>$")
                 t2_rows.append(
-                    f"${b_tex}$ & {r['rule']} & ${r['val']}$ & \\texttt{{{r['mv']}}} & {un_tex} ({ut_tex}) & {r['f_nodes']} ({r['f_time']}) & {sp_tex} \\\\"
+                    f"${b_tex}$ & {r['rule']} & ${r['val']}$ & \\texttt{{{r['mv']}}} & {r['nodes']} & {r['time']} & {r['cert_hits']} & {r['benson']} & {r['ko_cancel']} \\\\"
                 )
-            # Table 3: Combinatorial Endgame
-            t3_rows = []
+
+            # Table 3: Native libcubical.so 9x9 Early/Midgame Causal Context-Fiber Compression + B&B
+            t3_hx_rows = []
+            for r in parsed["hx_phase_rows"]:
+                ph_tex = tex_escape(r["phase"])
+                t3_hx_rows.append(
+                    f"{ph_tex} & {r['boards']} & {r['pairs']} & {r['fibers']} & {fmt_sp_tex(r['ratio'])} & {fmt_sp_tex(r['intra'])} & {r['cone']} & {r['collapsed'].replace('%', r'\%')} \\\\"
+                )
+            t3_bb_rows = []
+            for r in parsed["hx_bb_rows"]:
+                t3_bb_rows.append(
+                    f"{tex_escape(r['suite'])} & ${r['val']}$ & {r['raw_nodes']} & {r['hx_nodes']} & {r['prunes']} & \\multicolumn{{3}}{{r}}{{{fmt_sp_tex(r['ratio'])}}} \\\\"
+                )
+            hc = parsed["hx_comp_rec"]
+
+            # Table 4: Combinatorial Endgame
+            t4_rows = []
             for r in parsed["endgame_rows"]:
                 rn_tex = r["raw_nodes"].replace(">10^9", r"$>10^9$")
                 sp_tex = fmt_sp_tex(r["speedup"])
-                t3_rows.append(
+                t4_rows.append(
                     f"{tex_escape(r['name'])} & ${r['val']}$ & {rn_tex} ({r['raw_time']}) & {r['fact_nodes']} ({r['fact_time']}) & {sp_tex} \\\\"
                 )
-            # Table 4: df-pn Tsumego
-            t4_rows = []
+
+            # Table 5: df-pn Tsumego
+            t5_rows = []
             for r in parsed["tsumego_rows"]:
                 sp_tex = fmt_sp_tex(r["speedup"])
-                t4_rows.append(
+                t5_rows.append(
                     f"{tex_escape(r['name'])} & \\texttt{{{r['res']}}} & {r['u_nodes']} & {r['f_nodes']} & {r['benson']} & {r['warrants']} & {sp_tex} \\\\"
                 )
-            # Table 5: 9x9 UCT + GTP + Split9x9
-            t5_uct = []
-            for r in parsed["uct_rows"]:
-                t5_uct.append(
-                    f"{tex_escape(r['label'])} & {tex_escape(r['wins'])} & {r['dag_hits']} & {r['benson']} & {r['u_time']} / {r['f_time']} \\\\"
+
+            # Table 6: Factored KataGo C++ (katago_factored vs. Stock KataGo b18c384nbt)
+            t6_pos_rows = []
+            for r in parsed["katago_pos_rows"]:
+                t6_pos_rows.append(
+                    f"{tex_escape(r['label'])} & {r['stock_time']} ({r['stock_nn']}) & {r['fact_time']} ({r['fact_nn']}) & {fmt_sp_tex(r['speedup'])} & {tex_escape(r['mech'])} \\\\"
                 )
-            t5_gtp = []
-            for m in parsed["gtp_matches"]:
-                t5_gtp.append(
-                    f"{tex_escape(m['black'])} vs.\\ {tex_escape(m['white'])} & {m['plies']} & \\texttt{{{tex_code_escape(m['score'])}}} \\\\"
+            t6_h2h_rows = []
+            for r in parsed["katago_h2h_rows"]:
+                t6_h2h_rows.append(
+                    f"{tex_escape(r['suite'])} & {r['wl']} & {r['margin']} & {tex_escape(r['visits'])} & {r['d4_hits']} / {r['benson_skips']} \\\\"
                 )
-            s9 = parsed["split9x9"]
-            t5_s9 = []
-            for e in s9.get("engines", []):
-                t5_s9.append(
-                    f"{tex_escape(e['engine'])} & \\texttt{{{tex_code_escape(e['move'])}}} & {tex_escape(e['quadrant'])} & {e['wall_s']:.2f}s \\\\"
-                )
-            q_summary = ", ".join(
-                f"{qn} ($t={qv['temp']:.1f}$, $\\mathrm{{LS}}={qv['left_stop']:+d}$, $\\mathrm{{RS}}={qv['right_stop']:+d}$)"
-                for qn, qv in s9.get("quadrants", {}).items()
-            )
+            kagg = parsed["katago_agg"]
 
             pv_str = r"B:(0,0) \to W:(1,1) \to B:(0,1) \to W:(1,0) \to B:(0,1) \to W:(0,0) \to B:(0,1) \to W:(1,0) \to B:(0,0) \to W:\mathrm{pass} \to B:\mathrm{pass}"
 
             body_parts.append(rf"""
 \begin{{table}}[t]
 \centering
-\caption{{Exact Positional-Superko small-board Go solving: unfactored negamax vs.\ factored solver (superko-clean $D_4 \times \mathbb{{Z}}_2$ quotient guidance + symmetric 256-bit Disjoint-Fiber Warrants + Benson contraction + unreachable-history pruning). {weblink('tab-solve', 'interactive table')}}}
+\caption{{Parameter-free exact Positional-Superko small-board Go solving (\texttt{{hx\_go\_exact4x4.c}}) under both no-suicide ($\mathrm{{ns}}=1$, van der Werf 2003 benchmark) and full Tromp-Taylor ($\mathrm{{ns}}=0$) rules. Every entry is certified by iterative-deepening proof/disproof search with local-ko cancellation and two-tier permanent $D_4 \times \mathbb{{Z}}_2$ caches. {weblink('tab-solve', 'interactive table')}}}
 \label{{tab:solve}}
 \scriptsize
-\begin{{tabular}}{{@{{}}llccrrr@{{}}}}
+\begin{{tabular}}{{@{{}}llccrrrrr@{{}}}}
 \toprule
-Board & Variant & Value & Optimal & Unfactored Nodes (Time) & Factored Nodes (Time) & Reduction \\
+Board & Variant & Value & Optimal & Nodes & Time & Cert.\ Hits & Benson & Ko Cancel \\
 \midrule
 {chr(10).join(t2_rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+
+\begin{{table}}[t]
+\centering
+\caption{{Native \texttt{{build/libcubical.so}} interaction-net factoring (46,708 live FFI calls): (a) early/midgame $9\times 9$ causal context-fiber compression (\texttt{{go-hx-compress-local-w}}) across 104 distinct boards with zero Benson-immortal stones (94.25\% cross-board reuse); (b) live \texttt{{libcubical.so}} thermographic branch-and-bound. Literal \texttt{{lib/compress.hypercubical}} (\texttt{{compress-record}}) additionally compresses 96\,B of serialized fiber records to {hc.get('compressed_bytes_including_framing', 40)}\,B ({hc.get('compression_ratio', 2.4):.2f}$\times$, {hc.get('bits_per_symbol', 3.333):.3f}\,bits/sym). {weblink('tab-compress', 'interactive table')}}}
+\label{{tab:compress}}
+\scriptsize
+\begin{{tabular}}{{@{{}}lrrrrrrr@{{}}}}
+\toprule
+\multicolumn{{8}}{{@{{}}l}}{{\textbf{{(a) Early/Midgame $9\times 9$ Causal Context-Fiber Compression (0 Benson Stones)}}}} \\
+Game Phase & Boards & Raw Pairs & Fibers & Comp. & Intra & Mean Cone & Collapsed \\
+\midrule
+{chr(10).join(t3_hx_rows)}
+\midrule
+\multicolumn{{8}}{{@{{}}l}}{{\textbf{{(b) Live \texttt{{libcubical.so}} Multi-Region Thermographic Branch-and-Bound}}}} \\
+Suite & Exact Val & Raw Nodes & \texttt{{libcubical}} & Prunes & \multicolumn{{3}}{{r}}{{Node Reduction}} \\
+\midrule
+{chr(10).join(t3_bb_rows)}
 \bottomrule
 \end{{tabular}}
 \end{{table}}
@@ -646,7 +780,7 @@ Board & Variant & Value & Optimal & Unfactored Nodes (Time) & Factored Nodes (Ti
 \toprule
 Endgame Suite & Exact Value & Raw $\alpha$-$\beta$ Nodes (Time) & Factored Nodes (Time) & Speedup \\
 \midrule
-{chr(10).join(t3_rows)}
+{chr(10).join(t4_rows)}
 \bottomrule
 \end{{tabular}}
 \end{{table}}
@@ -660,32 +794,28 @@ Endgame Suite & Exact Value & Raw $\alpha$-$\beta$ Nodes (Time) & Factored Nodes
 \toprule
 Corner Problem & Verdict & Unfact.\ Nodes & Fact.\ Nodes & Benson & Warrants & Speedup \\
 \midrule
-{chr(10).join(t4_rows)}
+{chr(10).join(t5_rows)}
 \bottomrule
 \end{{tabular}}
 \end{{table}}
 
 \begin{{table}}[t]
 \centering
-\caption{{Full-board $9\times 9$ evaluation (komi $5.5$): (a) controlled 1,200-sim UCT ablations vs.\ unfactored UCT; (b) 2,500-sim GTP v2 matches vs.\ GNU Go 3.8 L10 and Pachi 12.90; (c) $9\times 9$ Benson-walled four-quadrant split endgame ($57$ settled cells; exact decomposition in {s9.get('decomp_wall_s', 0):.4f}s: {q_summary}). {weblink('tab-9x9', 'interactive table')}}}
-\label{{tab:9x9}}
+\caption{{Direct integration into KataGo C++ (\texttt{{katago\_factored}} vs.\ stock \texttt{{katago}}, identical \texttt{{b18c384nbt}} network, EIGEN backend, 1 thread, Tromp-Taylor rules): (a) fixed-visit single-position speedups on $9\times 9$; (b) 30 head-to-head $9\times 9$ GTP matches at equal wall-clock time (0.5s/move, 2,000-visit cap; combined {kagg['futile_pruned']:,} Benson futile moves pruned, {kagg['sym_pruned']:,} internal symmetric moves pruned, and {kagg['endgame_solves']} exact zero-NN endgame solves). {weblink('tab-katago', 'interactive table')}}}
+\label{{tab:katago}}
 \scriptsize
-\begin{{tabular}}{{@{{}}lrrrr@{{}}}}
+\setlength{{\tabcolsep}}{{3.5pt}}
+\begin{{tabular}}{{@{{}}lrrrl@{{}}}}
 \toprule
-\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(a) Controlled $9\times 9$ UCT Ablations (1,200 sims/move, 10 alternating games)}}}} \\
-Factored Variant & Win Rate & DAG Hits & Benson Cuts & Time (Unfact / Fact) \\
+\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(a) Single-Position Fixed-Visit Speedups (Stock vs.\ Factored KataGo, $9\times 9$)}}}} \\
+Position (Visit Budget) & Stock Time (NN) & Factored Time (NN) & Speedup & Mechanism \\
 \midrule
-{chr(10).join(t5_uct)}
+{chr(10).join(t6_pos_rows)}
 \midrule
-\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(b) Real GTP v2 $9\times 9$ Matches (2,500 sims/move)}}}} \\
-Match (Black vs.\ White) & \multicolumn{{2}}{{r}}{{Plies}} & \multicolumn{{2}}{{r}}{{Final Score}} \\
+\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(b) Head-to-Head $9\times 9$ GTP Matches at 0.5s/move (Factored vs.\ Stock)}}}} \\
+Match Suite & W--L & Avg Margin & Visits (Fact.\ vs.\ Stock) & $D_4$ Hits / Benson Skips \\
 \midrule
-{chr(10).join(f"{tex_escape(m['black'])} vs.\\ {tex_escape(m['white'])} & \\multicolumn{{2}}{{r}}{{{m['plies']}}} & \\multicolumn{{2}}{{r}}{{\\texttt{{{tex_code_escape(m['score'])}}}}} \\\\" for m in parsed['gtp_matches'])}
-\midrule
-\multicolumn{{5}}{{@{{}}l}}{{\textbf{{(c) $9\times 9$ Four-Quadrant Benson-Split Endgame (Exact Hottest: {', '.join(s9.get('hottest_quadrants', []))})}}}} \\
-Engine & Move & Quadrant & \multicolumn{{2}}{{r}}{{Wall Time}} \\
-\midrule
-{chr(10).join(f"{tex_escape(e['engine'])} & \\texttt{{{tex_code_escape(e['move'])}}} & {tex_escape(e['quadrant'])} & \\multicolumn{{2}}{{r}}{{{e['wall_s']:.2f}s}} \\\\" for e in s9.get('engines', []))}
+{chr(10).join(r.replace('x)', r'$\times$)') for r in t6_h2h_rows)}
 \bottomrule
 \end{{tabular}}
 \end{{table}}
@@ -714,6 +844,7 @@ At ply 9, board \texttt{{BB/W.}} leaves White's stone at $(1,0)$ in atari at $(1
 \usepackage{{xcolor}}
 \usepackage{{listings}}
 \usepackage[colorlinks=true,linkcolor=linkblue,urlcolor=linkblue,citecolor=linkblue]{{hyperref}}
+\emergencystretch=3em
 
 \definecolor{{linkblue}}{{RGB}}{{26,79,139}}
 \definecolor{{codebg}}{{RGB}}{{247,246,242}}
@@ -745,7 +876,7 @@ At ply 9, board \texttt{{BB/W.}} leaves White's stone at $(1,0)$ in atari at $(1
 
 {"".join(body_parts)}
 
-\begin{{thebibliography}}{{9}}
+\begin{{thebibliography}}{{11}}
 \bibitem{{tromp-taylor}}
 J.~Tromp.
 \newblock The Logical Rules of Go.
@@ -781,6 +912,11 @@ E.~C.~D.~van der Werf, H.~J.~van den Herik, and J.~W.~H.~M.~Uiterwijk.
 \newblock Solving Go on Small Boards.
 \newblock \emph{{ICGA Journal}}, 26(2):92--107, 2003.
 
+\bibitem{{wu2019katago}}
+D.~J.~Wu.
+\newblock Accelerating Self-Play Learning in Go.
+\newblock \emph{{arXiv preprint arXiv:1902.10565}}, 2019.
+
 \bibitem{{cchm2018}}
 C.~Cohen, T.~Coquand, S.~Huber, and A.~M\"ortberg.
 \newblock Cubical Type Theory: A Constructive Interpretation of the Univalence Axiom.
@@ -809,6 +945,8 @@ def html_format_prose(text: str) -> str:
     s = s.replace("G' = G[V  Imm(b)]", "<em>G'</em> = <em>G</em>[<em>V</em> &setminus; Imm(<em>b</em>)]").replace("G' = G[V Imm(b)]", "<em>G'</em> = <em>G</em>[<em>V</em> &setminus; Imm(<em>b</em>)]")
     s = s.replace("go-thm-1x1-white-after-bpass", "@@ID1X1@@")
     s = s.replace("go-bit-d4-canon-3x3", "@@IDD43@@").replace("go-bit-d4z2-canon-3x3", "@@IDZ23@@")
+    s = s.replace("g^{-1}", "<em>g</em><sup>&minus;1</sup>")
+    s = s.replace("180-deg", "180&deg;")
     s = s.replace("3^(N^2)", "3<sup><em>N</em><sup>2</sup></sup>")
     s = s.replace("3^81 ~ 4.43 x 10^38", "3<sup>81</sup> &approx; 4.43 &times; 10<sup>38</sup>")
     s = s.replace("3^361 ~ 1.74 x 10^172", "3<sup>361</sup> &approx; 1.74 &times; 10<sup>172</sup>")
@@ -826,7 +964,7 @@ def html_format_prose(text: str) -> str:
     s = s.replace("~=", "&simeq;").replace("-&gt;", "&rarr;").replace("!=", "&ne;").replace("&gt;=", "&ge;").replace("&lt;=", "&le;")
     s = s.replace("D4 x Z2", "<em>D</em><sub>4</sub> &times; &#8484;<sub>2</sub>")
     s = s.replace("D4", "<em>D</em><sub>4</sub>").replace("Z2", "&#8484;<sub>2</sub>")
-    for dim in ("1x1", "2x2", "2x3", "2x4", "2x5", "3x3", "4x4", "9x9", "19x19"):
+    for dim in ("1x1", "1x9", "2x2", "2x3", "2x4", "2x5", "2x6", "2x7", "3x3", "3x4", "3x5", "4x4", "9x9", "19x19"):
         a, b = dim.split("x")
         s = s.replace(dim, f"{a}&times;{b}")
     s = s.replace("N x N", "<em>N</em>&times;<em>N</em>")
@@ -842,14 +980,22 @@ def html_format_prose(text: str) -> str:
         "mask-has-liberty", "raw-board-after", "go-legal-tt", "go-legal-nosuicide",
         "go-terminal", "tt-owner", "tt-score-2x", "d4-vertex", "canon-d4-board",
         "canon-d4z2-board", "go-d4-factor", "go-d4z2-factor", "go-cgt-fiber",
-        "benson-step", "benson-is-futile", "prune-hist-imm", "Subgame", "subgame-reaches",
-        "CGame", "Dyad", "dy-between", "cg-canon", "cg-mean-temp", "cg-thermo-go",
-        "go-cgt-bb-prune", "go-cgt-zone-warrants", "cg-switch-thermo-w", "go-bit-benson-prune",
-        "go-bit-zone-warrant", "APlay", "CEmpty", "df-pn", "hx_go_solver.c", "libcubical.so",
+        "benson-immortal-chains", "benson-step", "benson-is-futile", "prune-hist-imm",
+        "Subgame", "subgame-reaches", "CGame", "Dyad", "dy-between", "cg-canon",
+        "cg-mean-temp", "cg-thermo-go", "go-cgt-bb-prune", "go-cgt-zone-warrants",
+        "cg-switch-thermo-w", "go-bit-benson-prune", "go-bit-zone-warrant",
+        "go-hx-compress-local-w", "go-hx-pipeline-optimal", "go-hx-quotient-incompressible",
+        "go-hx-red-hole-replace", "go-hx-certify-bound-w", "go-z2-action",
+        "hx-comp-equiv", "warrants-chain-5", "compress-record", "xp-replace",
+        "XpSteps", "SumFin", "APlay", "CEmpty", "df-pn",
+        "hx_go_exact4x4.c", "hx_go_solver.c", "katago_factored", "b18c384nbt",
+        "build/libcubical.so", "libcubical.so",
+        "lib/compress.hypercubical", "lib/reduction.hypercubical",
+        "lib/structure.hypercubical", "lib/repeats.hypercubical",
         "go_rules.hypercubical", "go_factor.hypercubical", "go_cgt.hypercubical",
-        "go_paper.hypercubical",
+        "go_hyperactivity.hypercubical", "go_paper.hypercubical",
     ):
-        s = re.sub(rf"(?<![a-zA-Z0-9_>-]){re.escape(ident)}(?![a-zA-Z0-9_-])", f"<code>{ident}</code>", s)
+        s = re.sub(rf"(?<![a-zA-Z0-9_>/-]){re.escape(ident)}(?![a-zA-Z0-9_-])", f"<code>{ident}</code>", s)
     s = s.replace("@@ID1X1@@", "<code>go-thm-1x1-white-after-bpass</code>")
     s = s.replace("@@IDD43@@", "<code>go-bit-d4-canon-3x3</code>")
     s = s.replace("@@IDZ23@@", "<code>go-bit-d4z2-canon-3x3</code>")
@@ -999,104 +1145,131 @@ def render_html(paper: dict, defs: dict, parsed: dict) -> str:
                     return html.escape(sp[:-1]) + "&times;"
                 return html.escape(sp)
 
-            # Table 2: Exact Small-Board Solving
+            # Table 2: Exact Positional-Superko Small-Board Solving (hx_go_exact4x4.c)
             t2_html = "".join(
                 f"<tr><td>{r['board'].replace('x', '&times;')}</td><td>{html.escape(r['rule'])}</td>"
                 f"<td>{html.escape(r['val'])}</td><td><code>{html.escape(r['mv'])}</code></td>"
-                f"<td>{html.escape(r['u_nodes'])} ({html.escape(r['u_time'])})</td>"
-                f"<td>{html.escape(r['f_nodes'])} ({html.escape(r['f_time'])})</td>"
-                f"<td>{fmt_sp_html(r['speedup'])}</td></tr>"
-                for r in parsed["solve_rows"]
+                f"<td>{html.escape(r['nodes'])}</td><td>{html.escape(r['time'])}</td>"
+                f"<td>{html.escape(r['cert_hits'])}</td><td>{html.escape(r['benson'])}</td>"
+                f"<td>{html.escape(r['ko_cancel'])}</td></tr>"
+                for r in parsed["exact_rows"]
             )
-            t3_html = "".join(
+            # Table 3: Native libcubical.so Causal Context-Fiber Compression + B&B
+            t3_hx_html = "".join(
+                f"<tr><td>{html.escape(r['phase']).replace('--', '&ndash;').replace('9x9', '9&times;9')}</td>"
+                f"<td>{html.escape(r['boards'])}</td><td>{html.escape(r['pairs'])}</td>"
+                f"<td>{html.escape(r['fibers'])}</td><td>{fmt_sp_html(r['ratio'])}</td>"
+                f"<td>{fmt_sp_html(r['intra'])}</td><td>{html.escape(r['cone'])}</td>"
+                f"<td>{html.escape(r['collapsed'])}</td></tr>"
+                for r in parsed["hx_phase_rows"]
+            )
+            t3_bb_html = "".join(
+                f"<tr><td>{html.escape(r['suite'])}</td><td>{html.escape(r['val'])}</td>"
+                f"<td>{html.escape(r['raw_nodes'])}</td><td>{html.escape(r['hx_nodes'])}</td>"
+                f"<td>{html.escape(r['prunes'])}</td><td>{fmt_sp_html(r['ratio'])}</td></tr>"
+                for r in parsed["hx_bb_rows"]
+            )
+            hc = parsed["hx_comp_rec"]
+
+            # Table 4: Combinatorial Endgame
+            t4_html = "".join(
                 f"<tr><td>{html.escape(r['name'])}</td><td>{html.escape(r['val'])}</td>"
                 f"<td>{html.escape(r['raw_nodes']).replace('10^9', '10<sup>9</sup>')} ({html.escape(r['raw_time'])})</td>"
                 f"<td>{html.escape(r['fact_nodes'])} ({html.escape(r['fact_time'])})</td>"
                 f"<td>{fmt_sp_html(r['speedup'])}</td></tr>"
                 for r in parsed["endgame_rows"]
             )
-            t4_html = "".join(
+            # Table 5: df-pn Tsumego
+            t5_html = "".join(
                 f"<tr><td>{html.escape(r['name'])}</td><td><code>{html.escape(r['res'])}</code></td>"
                 f"<td>{html.escape(r['u_nodes'])}</td><td>{html.escape(r['f_nodes'])}</td>"
                 f"<td>{html.escape(r['benson'])}</td><td>{html.escape(r['warrants'])}</td>"
                 f"<td>{fmt_sp_html(r['speedup'])}</td></tr>"
                 for r in parsed["tsumego_rows"]
             )
-            t5_uct_html = "".join(
-                f"<tr><td>{html.escape(r['label'])}</td><td>{html.escape(r['wins'])}</td>"
-                f"<td>{html.escape(r['dag_hits'])}</td><td>{html.escape(r['benson'])}</td>"
-                f"<td>{html.escape(r['u_time'])} / {html.escape(r['f_time'])}</td></tr>"
-                for r in parsed["uct_rows"]
+            # Table 6: Factored KataGo C++
+            t6_pos_html = "".join(
+                f"<tr><td>{html.escape(r['label']).replace('9x9', '9&times;9').replace('180-deg', '180&deg;')}</td>"
+                f"<td>{html.escape(r['stock_time'])} ({html.escape(r['stock_nn'])})</td>"
+                f"<td>{html.escape(r['fact_time'])} ({html.escape(r['fact_nn'])})</td>"
+                f"<td>{fmt_sp_html(r['speedup'])}</td>"
+                f"<td>{html.escape(r['mech']).replace('D4', '<em>D</em><sub>4</sub>')}</td></tr>"
+                for r in parsed["katago_pos_rows"]
             )
-            t5_gtp_html = "".join(
-                f"<tr><td>{html.escape(m['black'])} vs. {html.escape(m['white'])}</td>"
-                f"<td>{m['plies']}</td><td><code>{html.escape(m['score'])}</code></td></tr>"
-                for m in parsed["gtp_matches"]
+            t6_h2h_html = "".join(
+                f"<tr><td>{html.escape(r['suite'])}</td>"
+                f"<td>{html.escape(r['wl']).replace('--', '&ndash;')}</td>"
+                f"<td>{html.escape(r['margin'])}</td>"
+                f"<td>{html.escape(r['visits']).replace('x)', '&times;)')}</td>"
+                f"<td>{html.escape(r['d4_hits'])} / {html.escape(r['benson_skips'])}</td></tr>"
+                for r in parsed["katago_h2h_rows"]
             )
-            s9 = parsed["split9x9"]
-            t5_s9_html = "".join(
-                f"<tr><td>{html.escape(e['engine'])}</td><td><code>{html.escape(e['move'])}</code></td>"
-                f"<td>{html.escape(e['quadrant'])}</td><td>{e['wall_s']:.2f}s</td></tr>"
-                for e in s9.get("engines", [])
-            )
-            q_cap = ", ".join(
-                f"<strong>{qn}</strong> (<em>t</em>={qv['temp']:.1f}, LS={qv['left_stop']:+d}, RS={qv['right_stop']:+d})"
-                for qn, qv in s9.get("quadrants", {}).items()
-            )
+            kagg = parsed["katago_agg"]
 
             parts.append(f"""
 <figure id="tab-solve" class="paper-table-fig">
-  <h4>Table 2. Exact Positional-Superko Small-Board Go Solving (Unfactored vs. Factored)</h4>
+  <h4>Table 2. Parameter-Free Exact Positional-Superko Small-Board Go Solving (<code>hx_go_exact4x4.c</code>)</h4>
   <table class="data-table">
     <thead>
-      <tr><th>Board</th><th>Variant</th><th>Value</th><th>Optimal</th><th>Unfactored (Time)</th><th>Factored (Time)</th><th>Reduction</th></tr>
+      <tr><th>Board</th><th>Variant</th><th>Value</th><th>Optimal</th><th>Nodes</th><th>Time</th><th>Cert. Hits</th><th>Benson</th><th>Ko Cancel</th></tr>
     </thead>
     <tbody>{t2_html}</tbody>
   </table>
 </figure>
 
-<figure id="tab-endgame" class="paper-table-fig">
-  <h4>Table 3. Exact Multi-Region Combinatorial Go Endgame Decomposition Search</h4>
+<figure id="tab-compress" class="paper-table-fig">
+  <h4>Table 3. Native <code>build/libcubical.so</code> Factoring (46,708 Live FFI Calls)</h4>
+  <div class="sub-label">(a) Early/Midgame 9&times;9 Causal Context-Fiber Compression (<code>go-hx-compress-local-w</code>, 0 Benson Stones, 94.25% Cross-Board Reuse)</div>
+  <table class="data-table" style="margin-bottom:16px">
+    <thead>
+      <tr><th>Game Phase</th><th>Boards</th><th>Raw Pairs</th><th>Fibers</th><th>Comp.</th><th>Intra</th><th>Mean Cone</th><th>Collapsed</th></tr>
+    </thead>
+    <tbody>{t3_hx_html}</tbody>
+  </table>
+  <div class="sub-label">(b) Live <code>libcubical.so</code> Multi-Region Thermographic Branch-and-Bound (plus literal <code>lib/compress.hypercubical</code>: 96&nbsp;B &rarr; {hc.get('compressed_bytes_including_framing', 40)}&nbsp;B, {hc.get('compression_ratio', 2.4):.2f}&times;, {hc.get('bits_per_symbol', 3.333):.3f}&nbsp;bits/sym)</div>
   <table class="data-table">
     <thead>
-      <tr><th>Endgame Suite</th><th>Exact Value</th><th>Raw &alpha;-&beta; (Time)</th><th>Factored (Time)</th><th>Speedup</th></tr>
+      <tr><th>Suite</th><th>Exact Val</th><th>Raw Nodes</th><th><code>libcubical</code> Nodes</th><th>Prunes</th><th>Node Reduction</th></tr>
     </thead>
-    <tbody>{t3_html}</tbody>
+    <tbody>{t3_bb_html}</tbody>
   </table>
 </figure>
 
-<figure id="tab-tsumego" class="paper-table-fig">
-  <h4>Table 4. Exact Nagai <code>df-pn</code> Life-and-Death Tsumego (Unfactored vs. Benson + Warrants)</h4>
+<figure id="tab-endgame" class="paper-table-fig">
+  <h4>Table 4. Exact Multi-Region Combinatorial Go Endgame Decomposition Search</h4>
   <table class="data-table">
     <thead>
-      <tr><th>Corner Problem</th><th>Verdict</th><th>Unfact. Nodes</th><th>Fact. Nodes</th><th>Benson</th><th>Warrants</th><th>Speedup</th></tr>
+      <tr><th>Endgame Suite</th><th>Exact Value</th><th>Raw &alpha;-&beta; (Time)</th><th>Factored (Time)</th><th>Speedup</th></tr>
     </thead>
     <tbody>{t4_html}</tbody>
   </table>
 </figure>
 
-<figure id="tab-9x9" class="paper-table-fig">
-  <h4>Table 5. Full-Board 9&times;9 UCT Ablations, GTP Matches, and Benson-Split Endgame Comparison</h4>
-  <div class="sub-label">(a) Controlled 9&times;9 UCT Ablations (1,200 sims/move, 10 alternating games, komi 5.5)</div>
-  <table class="data-table" style="margin-bottom:16px">
-    <thead>
-      <tr><th>Factored Variant</th><th>Win Rate</th><th>DAG Hits</th><th>Benson Cuts</th><th>Time (Unfact / Fact)</th></tr>
-    </thead>
-    <tbody>{t5_uct_html}</tbody>
-  </table>
-  <div class="sub-label">(b) Real GTP v2 9&times;9 Matches (2,500 sims/move, komi 5.5)</div>
-  <table class="data-table" style="margin-bottom:16px">
-    <thead>
-      <tr><th>Match (Black vs. White)</th><th>Plies</th><th>Final Score</th></tr>
-    </thead>
-    <tbody>{t5_gtp_html}</tbody>
-  </table>
-  <div class="sub-label">(c) 9&times;9 Four-Quadrant Benson-Split Endgame (57 settled intersections; exact decomposition in {s9.get('decomp_wall_s', 0):.4f}s: {q_cap})</div>
+<figure id="tab-tsumego" class="paper-table-fig">
+  <h4>Table 5. Exact Nagai <code>df-pn</code> Life-and-Death Tsumego (Unfactored vs. Benson + Warrants)</h4>
   <table class="data-table">
     <thead>
-      <tr><th>Engine</th><th>Move</th><th>Quadrant</th><th>Wall Time</th></tr>
+      <tr><th>Corner Problem</th><th>Verdict</th><th>Unfact. Nodes</th><th>Fact. Nodes</th><th>Benson</th><th>Warrants</th><th>Speedup</th></tr>
     </thead>
-    <tbody>{t5_s9_html}</tbody>
+    <tbody>{t5_html}</tbody>
+  </table>
+</figure>
+
+<figure id="tab-katago" class="paper-table-fig">
+  <h4>Table 6. Direct Factored KataGo C++ (<code>katago_factored</code> vs. Stock <code>katago</code>, <code>b18c384nbt</code>, EIGEN, 1 Thread)</h4>
+  <div class="sub-label">(a) Single-Position Fixed-Visit Speedups (Stock vs. Factored KataGo)</div>
+  <table class="data-table" style="margin-bottom:16px">
+    <thead>
+      <tr><th>Position (Visit Budget)</th><th>Stock Time (NN)</th><th>Factored Time (NN)</th><th>Speedup</th><th>Primary Factoring Mechanism</th></tr>
+    </thead>
+    <tbody>{t6_pos_html}</tbody>
+  </table>
+  <div class="sub-label">(b) Head-to-Head 9&times;9 GTP Matches at 0.5s/move (2,000-visit cap; combined {kagg['futile_pruned']:,} futile moves pruned, {kagg['sym_pruned']:,} symmetric moves pruned, {kagg['endgame_solves']} exact zero-NN endgame solves)</div>
+  <table class="data-table">
+    <thead>
+      <tr><th>Match Suite</th><th>W&ndash;L</th><th>Avg Margin</th><th>Visits (Fact. vs. Stock)</th><th><em>D</em><sub>4</sub> Hits / Benson Skips</th></tr>
+    </thead>
+    <tbody>{t6_h2h_html}</tbody>
   </table>
 </figure>
 
@@ -1391,9 +1564,10 @@ def render_html(paper: dict, defs: dict, parsed: dict) -> str:
         <li><a href="#fig-split">Fig. 3 &middot; Causal Component Split</a></li>
         <li><a href="#fig-cgt">Fig. 4 &middot; Thermograph Explorer</a></li>
         <li><a href="#tab-solve">Table 2 &middot; Exact Board Solves</a></li>
-        <li><a href="#tab-endgame">Table 3 &middot; Endgame Decomposition</a></li>
-        <li><a href="#tab-tsumego">Table 4 &middot; df-pn Tsumego</a></li>
-        <li><a href="#tab-9x9">Table 5 &middot; 9&times;9 UCT &amp; GTP</a></li>
+        <li><a href="#tab-compress">Table 3 &middot; Causal Fibers &amp; B&amp;B</a></li>
+        <li><a href="#tab-endgame">Table 4 &middot; Endgame Decomposition</a></li>
+        <li><a href="#tab-tsumego">Table 5 &middot; df-pn Tsumego</a></li>
+        <li><a href="#tab-katago">Table 6 &middot; Factored KataGo C++</a></li>
         <li><a href="#fig-2x2">Fig. 5 &middot; 2&times;2 Superko PV</a></li>
       </ol>
     </div>
@@ -1906,9 +2080,12 @@ def main():
     args = ap.parse_args()
 
     paper = parse_paper_cub(PAPER_CUB)
-    defs = extract_definitions([RULES_CUB, FACTOR_CUB, CGT_CUB])
+    defs = extract_definitions([RULES_CUB, FACTOR_CUB, CGT_CUB, HX_CUB])
     res_data = json.load(open(RESULTS_JSON, encoding="utf-8"))
-    parsed = parse_results(res_data)
+    res_exact = json.load(open(EXACT_JSON, encoding="utf-8"))
+    res_hx = json.load(open(HX_JSON, encoding="utf-8"))
+    res_katago = json.load(open(KATAGO_JSON, encoding="utf-8"))
+    parsed = parse_results(res_data, res_exact, res_hx, res_katago)
 
     arxiv_dir = os.path.join(GO_DIR, "arxiv")
     os.makedirs(arxiv_dir, exist_ok=True)
@@ -1937,6 +2114,7 @@ def main():
         tf.add(RULES_CUB, arcname="anc/go_rules.hypercubical")
         tf.add(FACTOR_CUB, arcname="anc/go_factor.hypercubical")
         tf.add(CGT_CUB, arcname="anc/go_cgt.hypercubical")
+        tf.add(HX_CUB, arcname="anc/go_hyperactivity.hypercubical")
         tf.add(PAPER_CUB, arcname="anc/go_paper.hypercubical")
     print("Packaged", tar_path, f"({os.path.getsize(tar_path)} bytes)")
 

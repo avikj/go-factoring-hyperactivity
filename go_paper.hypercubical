@@ -1,18 +1,20 @@
 -- go_paper.hypercubical — Single-Source Formal Paper Value (`lib/paper.hypercubical`)
--- Title: "Factoring the State Space of Go: Exact Symmetry Quotients, Benson Fixed-Point Contraction,
---         Combinatorial Game Cut-Elimination, and Certified Search in Cubical Type Theory"
+-- Title: "Factoring the State Space of Go: Exact Symmetry Quotients, Causal Context Fibers,
+--         Benson Contraction, Conway Cut-Elimination, and Certified Search in Cubical Type Theory"
 -- Author: Avik Jain (Hyperactive Labs, Inc.)
 --
 -- The paper exists once as `go-factor-paper : Paper`. Every presentation (Markdown manuscript via
 -- `human`, pure formal projection via `pure`, arXiv LaTeX/PDF, and the linked interactive web
 -- monograph) is projected directly from this value and its realized definitions in
--- `go_rules.hypercubical`, `go_factor.hypercubical`, and `go_cgt.hypercubical`.
+-- `go_rules.hypercubical`, `go_factor.hypercubical`, `go_cgt.hypercubical`, and
+-- `go_hyperactivity.hypercubical`.
 
 import "../../lib/core.hypercubical"
 import "../../lib/paper.hypercubical"
 import "go_rules.hypercubical"
 import "go_factor.hypercubical"
 import "go_cgt.hypercubical"
+import "go_hyperactivity.hypercubical"
 
 -- ==================== SECTION 0: ABSTRACT ====================
 
@@ -27,8 +29,8 @@ sec0-p1 = prose
   (cons "We take the opposite perspective, following the observation-fiber framework of"
   (cons "hyperactivity: before any search is performed, the formal rules of Go themselves"
   (cons "induce exact, parameter-free factorizations of the game's state space, and every"
-  (cons "downstream search algorithm becomes dramatically more efficient once it operates on"
-  (cons "the direct identity-free quotient rather than raw board configurations." nil))))))))
+  (cons "downstream search algorithm becomes more efficient once it operates directly on"
+  (cons "the identity-free quotient rather than raw board configurations." nil))))))))
 
 sec0-p2 : Block
 sec0-p2 = prose
@@ -37,18 +39,23 @@ sec0-p2 = prose
   (cons "liberties, three-stage clearing, Positional Superko, two-pass termination, exact"
   (cons "doubled-integer area scoring with half-integer komi, dihedral symmetry, and an"
   (cons "unbounded inductive winning-strategy type coupled to observation warrants. We then"
-  (cons "construct and prove five exact, parameter-free state-space factorizations: (i) full"
-  (cons "D4 and D4 x Z2 orbit factorization through fiberEquiv alongside a symmetric"
-  (cons "Disjoint-Fiber Superko Warrant theorem that soundly reuses board-only proofs and"
-  (cons "refutations under Positional Superko; (ii) Knaster-Tarski greatest fixed-point"
-  (cons "contraction of Benson-immortal subspaces, futile-move elimination, and unreachable"
-  (cons "superko-history pruning; (iii) boundary-typed causal component decomposition"
-  (cons "preserving Tromp-Taylor area additivity; (iv) interaction-net cut-elimination"
-  (cons "(Conway dominated-option and reversible-move canonicalization) with exact dyadic"
-  (cons "Berlekamp thermography and certified dual-bracket branch-and-bound; and (v) direct"
-  (cons "empirical evaluation across exact small-board solving (2x2 through 3x3 and 2x5),"
-  (cons "multi-region combinatorial endgames up to 16 regions, exact df-pn life-and-death"
-  (cons "tsumego, and full-board 9x9 UCT ablations and GTP matches." nil)))))))))))))))))
+  (cons "construct and prove five exact, parameter-free state-space factorizations composed"
+  (cons "through fiberEquiv, Warrants, lib/reduction.hypercubical, and lib/structure.hypercubical:"
+  (cons "(i) full D4 and D4 x Z2 orbit quotients alongside local-ko-cancelled Disjoint-Fiber"
+  (cons "Superko warrants; (ii) early/mid-game causal context-fiber compression before any"
+  (cons "Benson wall exists; (iii) Knaster-Tarski greatest fixed-point contraction of"
+  (cons "Benson-immortal subspaces, futile-move elimination, and unreachable superko-history"
+  (cons "pruning; (iv) boundary-typed causal component decomposition preserving Tromp-Taylor"
+  (cons "area additivity; and (v) Conway cut-elimination with exact dyadic Berlekamp"
+  (cons "thermography and certified dual-bracket branch-and-bound. Empirically, our"
+  (cons "parameter-free exact solver certifies every small board through 4x4 (+2 in 5.37s),"
+  (cons "3x5 (+15 in 6.87s), and 2x7 (+14 in 12.10s) under both no-suicide and Tromp-Taylor"
+  (cons "rules; native libcubical.so causal context-fiber compression collapses 91.05% of"
+  (cons "9x9 early/midgame boards (18.13x state-action compression) with zero Benson stones;"
+  (cons "and integrating the exact factoring layer directly into KataGo C++ (b18c384nbt)"
+  (cons "yields 4.26x higher search throughput across 30 head-to-head 9x9 games at equal"
+  (cons "wall-clock time (+1.20 pts/game average margin), 1,832x speedup on rotated openings,"
+  (cons "522x on Benson-decided midgames, and 263,471x on split 9x9 endgames." nil))))))))))))))))))))))
 
 -- ==================== SECTION 1: INTRODUCTION ====================
 
@@ -61,9 +68,10 @@ sec1-p1 = prose
   (cons "is 3^81 ~ 4.43 x 10^38; on N = 19 it is 3^361 ~ 1.74 x 10^172. Treating this space"
   (cons "as a flat, unfactored tree conflates two distinct difficulties: genuine strategic"
   (cons "coupling across open space, and massive structural redundancy baked into the rules."
-  (cons "Every symmetry copy, every permanently alive region, every causally separated"
-  (cons "component, and every dominated or reversible local option multiplies the monolithic"
-  (cons "state count while adding zero new mathematical information." nil)))))))
+  (cons "Every symmetry copy, every causally disconnected region outside a move's local"
+  (cons "light-cone, every permanently alive group, and every dominated or reversible local"
+  (cons "option multiplies the monolithic state count while adding zero new mathematical"
+  (cons "information." nil))))))))
 
 sec1-p2 : Block
 sec1-p2 = prose
@@ -76,17 +84,18 @@ sec1-p2 = prose
   (cons "structure coincides directly with interaction-net game theory: open local subgames"
   (cons "with boundary ports are open interaction nets, Conway canonicalization is"
   (cons "cut-elimination on game trees, Berlekamp thermography provides certified dual-bracket"
-  (cons "bounds, and relevant-zone caching realizes Warrants refinement across search trees." nil))))))))))
+  (cons "bounds, and causal context-fiber compression contracts open early-game boards before"
+  (cons "any unconditional territory exists." nil)))))))))))
 
 sec1-p3 : Block
 sec1-p3 = realized
   (construction
-    (cons "fiberEquiv    : {A B : Type} -> (f : A -> B) -> Equiv A ((b : B) x fiber f b)"
-    (cons "Warrants      : {H O : Type} -> (H -> O) -> O -> (H -> Type) -> Type"
-    (cons "go-d4-factor  : (n : Word) -> Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4-board n) b0)"
+    (cons "fiberEquiv     : {A B : Type} -> (f : A -> B) -> Equiv A ((b : B) x fiber f b)"
+    (cons "Warrants       : {H O : Type} -> (H -> O) -> O -> (H -> Type) -> Type"
     (cons "go-d4z2-factor : (n : Word) -> Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4z2-board n) b0)"
-    (cons "go-cgt-fiber  : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)" nil))))))
-  (cons "go-d4-factor" (cons "go-d4z2-factor" (cons "go-cgt-fiber" (cons "go-thm-warrants-d4" (cons "go-thm-warrants-forcewin" nil)))))
+    (cons "go-cgt-fiber   : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)"
+    (cons "go-hx-pipeline-optimal : Warrants-chain-5 + go-cgt-bb-prune across all 5 quotient layers" nil))))))
+  (cons "go-d4-factor" (cons "go-d4z2-factor" (cons "go-cgt-fiber" (cons "go-hx-pipeline-optimal" (cons "go-thm-warrants-forcewin" nil)))))
 
 -- ==================== SECTION 2: FORMAL SPECIFICATION OF GO ====================
 
@@ -170,87 +179,92 @@ sec3-p1 = prose
 
 sec3-p2 : Block
 sec3-p2 = prose
-  (cons "Crucially, board-only D4 canonicalization of the history set is UNSOUND under"
-  (cons "Positional Superko. A concrete witness arises on 2x2 Go: after Black opens at (0,0)"
-  (cons "and a capture sequence leaves a single Black stone at (0,1), the board (. B / . .)"
-  (cons "lies in the same D4 orbit as (B . / . .) yet is distinct under Positional Superko."
-  (cons "Quotienting history entries individually forbids the legal capture at (0,1), dropping"
-  (cons "the exact 2x2 value from +1 to 0. Exact symmetry reduction requires acting jointly on"
-  (cons "the pair (b, H) -> (g.b, {g.h : h in H}) over g in D4 (contracting the 2x2 DAG from"
-  (cons "10,740 raw states to 840 canonical states, 12.79x), while non-zero komi fixes the"
-  (cons "komi-preserving group strictly to D4 rather than D4 x Z2." nil)))))))))
+  (cons "Board-only D4 canonicalization of the history set is UNSOUND under Positional Superko."
+  (cons "A concrete witness arises on 2x2 Go: after Black opens at (0,0) and a capture sequence"
+  (cons "leaves a single Black stone at (0,1), the board (. B / . .) lies in the same D4 orbit"
+  (cons "as (B . / . .) yet is distinct under Positional Superko. Quotienting history entries"
+  (cons "individually forbids the legal capture at (0,1), dropping the exact 2x2 value from +1"
+  (cons "to 0. Exact symmetry reduction requires acting jointly on (b, H) -> (g.b, {g.h : h in H})"
+  (cons "over g in D4 (contracting the 2x2 DAG from 10,740 raw states to 840 canonical states,"
+  (cons "12.79x), while non-zero komi fixes the komi-preserving group strictly to D4." nil))))))))
 
 sec3-p3 : Block
 sec3-p3 = prose
-  (cons "To recover board-only quotient sharing WITHOUT losing Positional Superko soundness,"
-  (cons "we prove and deploy the Symmetric Disjoint-Fiber Superko Warrant. In a zero-window"
-  (cons "decision query (can Black force score >= t?), every winning strategy tree T_P for the"
-  (cons "prover P remains valid under any other ancestor history H' at the same D4-canonical"
-  (cons "board whenever (a) no opponent move in T_P was blocked by a strict ancestor and"
-  (cons "(b) no prover destination board in T_P collides with reachable strict ancestors in H'."
-  (cons "By exact determinacy, the dual warrant holds symmetrically for opponent refutation"
-  (cons "trees T_O: whenever no prover move in T_O was blocked by a strict ancestor and no"
-  (cons "opponent destination board collides with reachable ancestors in H', the refutation"
-  (cons "reuses across all histories. Pairing a superko-clean D4 x Z2 quotient move guide with"
-  (cons "a 256-bit symmetric Disjoint-Fiber verifier plus exact joint-(board, minimal-history)"
-  (cons "fallback yields 100% Positional-Superko-exact search at board-quotient speed." nil))))))))))))
+  (cons "To achieve full board-quotient sharing WITHOUT sacrificing Positional Superko soundness,"
+  (cons "we prove and implement the Symmetric Disjoint-Fiber Superko Warrant with Local-Ko"
+  (cons "Cancellation. In a finite-horizon exact proof/disproof search (alternating Black"
+  (cons "score >= t and White score >= 1 - t at iterative horizon budgets), a winning strategy"
+  (cons "tree T_P rooted at canonical board u remains legally valid under any other history H'"
+  (cons "whenever every opponent superko-blocked move in T_P was cancelled locally inside T_P"
+  (cons "itself (zero strict-ancestor requirements, rcls == 0) and the unordered stone-count"
+  (cons "pairs and 256-bit Bloom fingerprint of winner destinations in T_P are disjoint from"
+  (cons "H'. Exact 1-ko ancestor requirements (rcls == 1) are cached in a second permanent"
+  (cons "D4 x Z2 tier keyed by (board, required_ko_board), while a sound depth-bounded failure"
+  (cons "table caches refutations. This eliminates 1,000-ply capture-refill tunnels and solves"
+  (cons "up to 4x4, 3x5, and 2x7 Go to exact certified Positional-Superko optimality." nil))))))))))))
 
 sec3-p4 : Block
 sec3-p4 = realized
   (construction
     (cons "canon-d4-board n b   = min_{sym in 0..7} (d4-board n sym b)"
     (cons "canon-d4z2-board n b = board-min (canon-d4-board n b) (canon-d4-board n (swap-board b))"
+    (cons "go-z2-action         : GroupAction (Word -> GoBoard -> GoBoard)  (universal color-swap)"
     (cons "go-thm-2x2-d4-quotient-21   : list-length d4-quotient-2x2   == 21"
-    (cons "go-thm-2x2-d4z2-quotient-13 : list-length d4z2-quotient-2x2 == 13"
-    (cons "go-bit-d4-canon-3x3 / go-bit-d4z2-canon-3x3 : Word -> Word" nil))))))
-  (cons "canon-d4-board" (cons "canon-d4z2-board" (cons "go-thm-2x2-d4-quotient-21" (cons "go-thm-2x2-d4z2-quotient-13" (cons "go-bit-d4-canon-3x3" (cons "go-bit-d4z2-canon-3x3" nil))))))
+    (cons "go-thm-2x2-d4z2-quotient-13 : list-length d4z2-quotient-2x2 == 13" nil))))))
+  (cons "canon-d4-board" (cons "canon-d4z2-board" (cons "go-z2-action" (cons "go-thm-2x2-d4-quotient-21" (cons "go-thm-2x2-d4z2-quotient-13" nil)))))
 
--- ==================== SECTION 4: BENSON & CAUSAL DECOMPOSITION ====================
+-- ==================== SECTION 4: CAUSAL CONTEXT FIBERS & BENSON ====================
 
 sec4-h : Block
-sec4-h = heading (suc (suc zero)) "4. Benson Contraction and Boundary-Typed Causal Decomposition"
+sec4-h = heading (suc (suc zero)) "4. Causal Context Fibers, Benson Contraction, and Component Decomposition"
 
 sec4-p1 : Block
 sec4-p1 = prose
-  (cons "A second, state-dependent factorization eliminates vertices whose terminal ownership"
-  (cons "is invariant across every legal continuation. Following Benson (1976), let X be the"
-  (cons "chains of color c and R the connected components of V \ occ[c] containing at least"
-  (cons "one empty intersection. Region R is vital to chain q in X iff every c-stone adjacent"
-  (cons "to R lies in union(X) and every empty vertex of R is adjacent to q. Iterating the"
-  (cons "monotone operator benson-step yields the Knaster-Tarski greatest fixed point X*_c."
-  (cons "Defining Imm_c(b) strictly as X*_c unioned with regions vital to some q in X*_c"
-  (cons "(excluding non-vital exterior oceans) certifies four exact contractions: (1) empty"
-  (cons "vertices in Imm(b) are futile moves (benson-is-futile); (2) exact score brackets"
-  (cons "2|Imm_B(b)| - |V| <= score <= |V| - 2|Imm_W(b)| prune alpha-beta immediately"
-  (cons "(go-bit-benson-prune); (3) any prior history board missing the current immortal"
-  (cons "stones is permanently unreachable and pruned from Positional Superko history"
-  (cons "(prune-hist-imm); and (4) the live graph contracts to V' = V \ Imm(b)." nil)))))))))))))
+  (cons "In early and mid-game Go, no living two-eyed walls exist yet and Benson's algorithm"
+  (cons "settles zero intersections. In go_hyperactivity.hypercubical, we instantiate the"
+  (cons "observation-fiber compression algebra of lib/repeats.hypercubical and"
+  (cons "lib/compress.hypercubical directly on Go's local transition law: the legality, capture"
+  (cons "delta, and immediate 1-liberty tactical outcome of playing at vertex v depend strictly"
+  (cons "on v's causal light-cone (v, its neighbors, adjacent chains, and their liberties)."
+  (cons "Every stone outside that light-cone lies in the same observation fiber. Quotienting"
+  (cons "this local causal neighborhood under D4 x Z2 maps every 9x9 (state, action) pair to a"
+  (cons "26-bit canonical causal fiber ID (go-hx-compress-local-w), collapsing over 91% of the"
+  (cons "9x9 board in opening and midgame positions with zero Benson stones." nil))))))))))
 
 sec4-p2 : Block
 sec4-p2 = prose
-  (cons "Deleting Imm(b) = Imm_B(b) U Imm_W(b) frequently disconnects G' = G[V \ Imm(b)] into"
-  (cons "k >= 2 connected components G_1, ..., G_k with no edges crossing between distinct"
-  (cons "components. Moves, liberties, and captures in G_i are causally independent of G_j,"
-  (cons "factoring the product space 3^(sum |G_i|) into a sum of subgames of sizes |G_i|."
-  (cons "Naked induced subgraphs (G_i, b|_{G_i}) do NOT preserve Tromp-Taylor area additivity:"
-  (cons "on a 3x3 board split by White barrier {3,4,5} with Black stones at 0 and 8, dropping"
-  (cons "the White barrier makes empty vertices {1,2} and {6,7} appear Black (area 6) instead"
-  (cons "of neutral dame (true area 2). Exact factorization therefore equips every live"
-  (cons "component with barrier-contact ports Subgame = (G_i, b|_{G_i}, bndB_i, bndW_i)."
-  (cons "With barrier reachability in subgame-reaches, Tromp-Taylor area is strictly additive"
-  (cons "across every barrier cut, and on 9x9 Go a single living wall contracts 3^81 ~ 4.43 x 10^38"
-  (cons "to 2 * 3^27 ~ 1.53 x 10^13 (a lossless contraction of 10^25.77)." nil))))))))))))
+  (cons "Once groups form eyes, Benson's (1976) Knaster-Tarski greatest fixed point X*_c"
+  (cons "(benson-immortal-chains) identifies chains with at least two vital enclosed regions."
+  (cons "Defining Imm_c(b) strictly as X*_c unioned with regions vital to some q in X*_c"
+  (cons "(excluding non-vital exterior oceans) certifies four exact contractions: (1) empty"
+  (cons "vertices in Imm(b) are futile moves (benson-is-futile); (2) exact score brackets"
+  (cons "2|Imm_B(b)| - |V| <= score <= |V| - 2|Imm_W(b)| certify wins without further search"
+  (cons "(go-bit-benson-prune); (3) any prior history board missing the current immortal stones"
+  (cons "is permanently unreachable and pruned from Positional Superko history (prune-hist-imm);"
+  (cons "and (4) the live graph contracts to V' = V \ Imm(b)." nil)))))))))
 
 sec4-p3 : Block
-sec4-p3 = realized
+sec4-p3 = prose
+  (cons "Deleting Imm(b) = Imm_B(b) U Imm_W(b) frequently disconnects G' = G[V \ Imm(b)] into"
+  (cons "k >= 2 causally independent connected components G_1, ..., G_k. Naked induced"
+  (cons "subgraphs (G_i, b|_{G_i}) violate Tromp-Taylor area additivity whenever empty vertices"
+  (cons "touch an opposing barrier (e.g., on 3x3 split by White barrier {3,4,5}, dropping the"
+  (cons "barrier inflates Black area from 2 to 6). Equipping each live component with barrier"
+  (cons "ports Subgame = (G_i, b|_{G_i}, bndB_i, bndW_i) restores exact area additivity across"
+  (cons "every cut, while lib/reduction.hypercubical (XpSteps, xp-replace) certifies partial"
+  (cons "evaluation of settled components inside enclosing score contexts. On 9x9 Go, a single"
+  (cons "living wall contracts 3^81 ~ 4.43 x 10^38 to 2 * 3^27 ~ 1.53 x 10^13 (10^25.77)." nil)))))))))
+
+sec4-p4 : Block
+sec4-p4 = realized
   (construction
+    (cons "go-hx-compress-local-w : Word -> Word -> Word -> Word -> Word  (26-bit 9x9 D4xZ2 causal fiber)"
+    (cons "go-hx-thm-early-4x4-same-fiber / same-delta : 0 Benson stones, distinct boards, identical capture delta"
+    (cons "go-hx-thm-mid-9x9-cone-size : causal light-cone = 5 / 81 vertices (93.8% collapsed before Benson)"
     (cons "benson-immortal-chains g b c = iter-nat |V| (benson-step g b c (non-color-regions g b c)) (color-chains g b c)"
-    (cons "prune-hist-imm g b hist      = prune-hist-mask (benson-immortal-stones g b) b hist"
     (cons "data Subgame = mkSubgame (sgGraph : GoGraph) (sgBoard : GoBoard) (sgBndB : Word -> Bool) (sgBndW : Word -> Bool)"
-    (cons "go-thm-benson-contracts-half-4x4    : |Imm_B(b4-2eyes)| == 8   (V' shrinks 16 -> 8)"
-    (cons "go-thm-prune-hist-imm-4x4           : list-length (prune-hist-imm g4 b4-2eyes (cons b4-1eye nil)) == 0"
-    (cons "go-thm-area-additive-split-3x3      : sum-subgame-area g3 b3-split nil wall3-w CBlack comps == tt-area g3 b3-split CBlack" nil)))))))
-  (cons "benson-immortal-chains" (cons "benson-immortal-area" (cons "prune-hist-imm" (cons "benson-is-futile" (cons "Subgame" (cons "factor-board" (cons "go-thm-area-additive-split-3x3" nil)))))))
+    (cons "go-hx-red-hole-replace : xp-replace preserves enclosing XpDer under local subgame canonicalization" nil)))))))
+  (cons "go-hx-compress-local-w" (cons "go-hx-thm-early-4x4-same-fiber" (cons "go-hx-thm-mid-9x9-cone-size" (cons "benson-immortal-chains" (cons "prune-hist-imm" (cons "Subgame" (cons "go-hx-red-hole-replace" nil)))))))
 
 -- ==================== SECTION 5: CONWAY CUT-ELIMINATION & THERMOGRAPHY ====================
 
@@ -285,10 +299,10 @@ sec5-p3 = prose
   (cons "power-of-two exact dyadic bisection (cg-thermo-go). By Berlekamp's Thermography"
   (cons "Theorem, cooling by t_max = max_i t(G_i) yields rigorous global score brackets"
   (cons "sum_i m(G_i) - t_max <= val(G_1 + ... + G_k) <= sum_i m(G_i) + t_max alongside"
-  (cons "stop brackets sum_i RS(G_i) <= val <= sum_i LS(G_i). Combined with multiset"
-  (cons "quotienting of identical canonical subgames, temperature-descending move ordering,"
-  (cons "and certified dual-bracket pruning (go-cgt-bb-prune), this realizes exact"
-  (cons "Decomposition Search over arbitrary multi-region Go endgames." nil)))))))))
+  (cons "stop brackets sum_i RS(G_i) <= val <= sum_i LS(G_i). In go_hyperactivity.hypercubical,"
+  (cons "go-hx-pipeline-optimal composes all five quotient layers via hx-comp-equiv and"
+  (cons "warrants-chain-5, proving end-to-end optimality preservation alongside a constructive"
+  (cons "SumFin Pigeonhole incompressibility lower bound (go-hx-quotient-incompressible)." nil)))))))))
 
 sec5-p4 : Block
 sec5-p4 = realized
@@ -297,77 +311,86 @@ sec5-p4 = realized
     (cons "data CGame = cg-num (v : Dyad) | cg-node (L : List CGame) (R : List CGame)"
     (cons "go-cgt-fiber      : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)"
     (cons "go-cgt-bb-prune   : (ub lb : Nat) -> cg-leN ub lb == true -> (v : Nat) -> cg-leN v ub == true -> cg-leN v lb == true"
-    (cons "go-thm-cg-dom-elim : cg-eq (cg-canon {4, 2 | 0}) {4 | 0} == true"
-    (cons "go-thm-cg-rev-both-zero : cg-eq (cg-canon {{5|-2} | {2|-5}}) 0 == true"
-    (cons "go-thm-cg-sente-mean / temp : cg-mean-temp {4 | {2 | 0}} == (5/2, 3/2)" nil))))))))
-  (cons "Dyad" (cons "CGame" (cons "cg-canon" (cons "go-cgt-fiber" (cons "cg-mean-temp" (cons "go-cgt-bb-prune" (cons "go-thm-cg-dom-elim" (cons "go-thm-cg-sente-mean" nil))))))))
+    (cons "go-hx-certify-bound-w : composed Benson + Thermography dual-bracket tightening"
+    (cons "go-thm-cg-dom-elim / go-thm-cg-rev-both-zero / go-thm-cg-sente-mean" nil)))))))
+  (cons "Dyad" (cons "CGame" (cons "cg-canon" (cons "go-cgt-fiber" (cons "cg-mean-temp" (cons "go-cgt-bb-prune" (cons "go-hx-certify-bound-w" (cons "go-hx-quotient-incompressible" nil))))))))
 
--- ==================== SECTION 6: CERTIFIED SOLVER & BENCHMARKS ====================
+-- ==================== SECTION 6: EMPIRICAL EVALUATION ====================
 
 sec6-h : Block
-sec6-h = heading (suc (suc zero)) "6. Certified Solver Architecture and Empirical Benchmarks"
+sec6-h = heading (suc (suc zero)) "6. Empirical Evaluation Across Four Go Search Paradigms"
 
 sec6-p1 : Block
 sec6-p1 = prose
-  (cons "To measure the concrete effect of state-space factoring across all major Go search"
-  (cons "paradigms without introducing heuristics or tuned weights, we built a bitboard C"
-  (cons "solver (hx_go_solver.c) cross-certified directly against the compiled cubical"
-  (cons "interaction-net runtime (libcubical.so) via live FFI calls across 771 tests covering"
-  (cons "go-bit-d4-canon-3x3, go-bit-d4z2-canon-3x3, cg-switch-thermo-w, go-bit-benson-prune,"
-  (cons "and go-bit-zone-warrant, with exact agreement on every call. Each benchmark compares"
-  (cons "an unfactored baseline directly against the factored representation on the identical"
-  (cons "underlying search algorithm." nil))))))))
+  (cons "We evaluate the exact, parameter-free factoring architecture across four distinct"
+  (cons "regimes: (1) exact Positional-Superko small-board solving through 4x4, 3x5, and 2x7;"
+  (cons "(2) native libcubical.so early/midgame 9x9 causal context-fiber compression and"
+  (cons "endgame branch-and-bound; (3) multi-region combinatorial endgame Decomposition Search"
+  (cons "and Nagai df-pn life-and-death tsumego; and (4) direct C++ integration of exact D4"
+  (cons "symmetry-quotiented NN caching, Benson zero-NN terminal certification, futile-move"
+  (cons "pruning, and exact endgame decomposition directly inside KataGo (b18c384nbt)." nil)))))))
 
 sec6-p2 : Block
 sec6-p2 = prose
-  (cons "Exact Positional-Superko Board Solving. On 1x1 Go, only the empty board is reachable"
-  (cons "(exact value 0, witnessed by go-thm-1x1-white-after-bpass). On 2x2 Go, unfactored"
-  (cons "negamax expands 1,265 nodes (0.0056s) to prove value +1, while the factored solver"
-  (cons "proves +1 in 280 nodes (0.0008s). On 2x3 Go, unfactored search times out past"
-  (cons "20.38M nodes (>12s), whereas factored search proves exact value 0 in 2,368 nodes"
-  (cons "(0.0025s, >8,600x fewer nodes). On 2x4 Go, unfactored times out past 6.95M nodes"
-  (cons "while factored proves exact value +8 in 11,080 nodes (0.0113s). On 3x3 Go, unfactored"
-  (cons "times out past 4.72M nodes while factored proves exact Tromp-Taylor value +9 with"
-  (cons "opening (1,1) in 99,987 nodes (0.0578s; 56,003 nodes and 0.0400s under no-suicide)."
-  (cons "On 2x5 Go, factored search proves exact value +10 in 235,656 nodes (0.3388s), with"
-  (cons "7,116 unreachable superko history entries pruned by Benson immortal stones." nil)))))))))))
+  (cons "Exact Positional-Superko Small-Board Solving (hx_go_exact4x4.c). Using strictly"
+  (cons "parameter-free iterative-deepening proof/disproof search with local-ko cancellation,"
+  (cons "two-tier permanent D4 x Z2 certified caches (rcls == 0 and rcls == 1), and exact"
+  (cons "Benson dual-bracket bounds, every small board through 4x4, 3x5, and 2x7 is certified"
+  (cons "under BOTH no-suicide (ns=1) and full Tromp-Taylor (ns=0) rules: 2x2 (+1 in 0.0003s,"
+  (cons "200 nodes), 2x3 (0 in 0.0019s), 2x4 (+8 in 0.014s), 3x3 (+9 in 0.015s, 4,839 nodes),"
+  (cons "2x5 (+10 in 0.117s), 3x4 (+4 in 0.386s, 228,648 nodes), 2x6 (+12 in 0.534s), 4x4"
+  (cons "(+2, matching van der Werf 2003, in 5.37s / 3.39M nodes for ns=1 and 5.87s / 3.47M"
+  (cons "nodes for Tromp-Taylor ns=0), 3x5 (+15 in 6.87s), and 2x7 (+14 in 12.10s), alongside"
+  (cons "Linear Go 1x1 through 1x9 and a 32/32 random midgame brute-force fuzzer check." nil))))))))))
 
 sec6-p3 : Block
 sec6-p3 = prose
-  (cons "Exact Multi-Region Combinatorial Endgame Decomposition Search. Comparing raw"
-  (cons "full-sum alpha-beta against Conway cut-elimination plus Berlekamp thermography and"
-  (cons "multiset quotienting confirms exact value agreement across every solvable instance"
-  (cons "with exponential node collapse: 45 -> 15 nodes (3.0x) on 4 regions, 709 -> 68 (10.4x)"
-  (cons "on 6 regions, 27,810 -> 184 (151.1x) on 8 regions, and 953,599 -> 332 (2,872.3x,"
-  (cons "0.00007s) on 10 regions. Deep 12-region and 16-region 19x19 endgames (>10^9 raw"
-  (cons "nodes) solve to exact global optima (+23.00 and +33.00) in 1,053 nodes (0.00021s)"
-  (cons "and 3,103 nodes (0.00062s)." nil))))))))
+  (cons "Native libcubical.so Causal Context-Fiber Compression. Executing 46,708 live"
+  (cons "interaction-net FFI calls through build/libcubical.so (exact agreement against"
+  (cons "independent Tromp-Taylor and Benson references) exhaustively quotients 2x2 (81 -> 13"
+  (cons "D4 x Z2 boards, 6.23x; 192 -> 15 edges, 12.8x) and 3x3 (19,683 -> 1,444 boards,"
+  (cons "13.63x; 86,200 -> 5,630 edges, 15.31x). On 104 distinct 9x9 early and mid-game boards"
+  (cons "with zero Benson-immortal stones, go-hx-compress-local-w collapses 6,182 raw"
+  (cons "(state, action) pairs into 341 canonical 26-bit D4 x Z2 causal fibers (18.13x overall;"
+  (cons "21.95x in opening plies 4-12, 12.33x in early-midgame plies 14-24, 6.74x in midgame"
+  (cons "plies 26-38), with mean causal light-cone 7.25 / 81 vertices (91.05% of the board"
+  (cons "collapsed before Benson) and 94.25% cross-board fiber reuse. Running literal"
+  (cons "lib/compress.hypercubical (compress-record) on serialized 9x9 fiber streams compresses"
+  (cons "96 B -> 40 B (2.40x, 3.333 bits/sym), and live libcubical.so-driven B&B reduces an"
+  (cons "8-region endgame from 109,601 to 115 nodes (953.0x)." nil)))))))))))))
 
 sec6-p4 : Block
 sec6-p4 = prose
-  (cons "Exact df-pn Life-and-Death Tsumego. Across eight standard corner life-and-death"
-  (cons "problems (Straight-3 B/W, Bent-4, Square-4, Bulky-5, Six-space, Corner 7-space,"
-  (cons "and Seven-space L-corner), augmenting Nagai df-pn with Benson early proofs and"
-  (cons "Warrants relevant-zone caching matches unfactored df-pn on 8/8 verdicts while"
-  (cons "cutting search nodes by 4.0x on Straight-3 (B), 16.0x on Bent-4 (16 -> 1 node),"
-  (cons "12.8x on Six-space (166 -> 13), 18.9x on Corner 7-space (909 -> 48), and 16.6x on"
-  (cons "Seven-space L-corner (266 -> 16)." nil)))))))
+  (cons "Combinatorial Endgame Decomposition Search and df-pn Tsumego. Comparing raw full-sum"
+  (cons "alpha-beta against Conway cut-elimination plus Berlekamp thermography confirms exact"
+  (cons "rational agreement with exponential node collapse: 45 -> 15 (3.0x) on 4 regions,"
+  (cons "709 -> 68 (10.4x) on 6 regions, 27,810 -> 184 (151.1x) on 8 regions, and 953,599 -> 332"
+  (cons "(2,872.3x, 0.00007s) on 10 regions, solving 12-region (+23.00) and 16-region (+33.00)"
+  (cons "19x19 endgames (>10^9 raw nodes) in 1,053 nodes (0.00021s) and 3,103 nodes (0.00062s)."
+  (cons "On eight corner life-and-death tsumego, augmenting Nagai df-pn with Benson early proofs"
+  (cons "and Warrants relevant-zone caching matches unfactored df-pn on 8/8 verdicts while"
+  (cons "reducing nodes by up to 16.0x (Bent-4), 16.6x (Seven-space L-corner), and 18.9x"
+  (cons "(Corner 7-space: 909 -> 48)." nil))))))))))
 
 sec6-p5 : Block
 sec6-p5 = prose
-  (cons "Full-Board 9x9 UCT Ablations, GTP Matches, and Split-Endgame Comparison. On 9x9 Go"
-  (cons "at komi 5.5 (1,200 sims/move, 10 alternating games), strictly komi-preserving D4"
-  (cons "transposition DAG sharing with stabilizer orbit deduplication (collapsing 81 opening"
-  (cons "moves to 15 canonical representatives) and Benson territory freezing achieves 6/10"
-  (cons "(60%) win rate over unfactored UCT on identical uniform playouts while running 1.47x"
-  (cons "faster (22.40s vs. 32.87s; 12,933 DAG hits, 120,513 Benson cutoffs). Adding exact"
-  (cons "1-liberty atari Warrants closure lifts the win rate to 8/10 (80%) while remaining"
-  (cons "1.32x faster (26.05s vs. 34.28s; 172,767 Benson cutoffs). In full 9x9 GTP v2 matches"
-  (cons "(2,500 sims/move), pure zero-heuristic factored UCT completes full legal games against"
-  (cons "GNU Go 3.8 L10 and Pachi 12.90, while on a 9x9 Benson-walled four-quadrant endgame"
-  (cons "(57 settled intersections, 24 live intersections), exact decomposition certifies all"
-  (cons "four quadrant thermographs in 0.0217s and matches KataGo 1.15.3 (b18c384nbt, 18.11s)"
-  (cons "and Pachi 12.90 (0.33s) on optimal opening B9 in NW alongside GNU Go 3.8 (H1 in SE)." nil)))))))))))))
+  (cons "Direct Integration into KataGo C++ (katago_factored vs. Stock KataGo). We integrated"
+  (cons "exact D4-canonical NN caching (inverse-mapping policy and ownership via g^{-1}),"
+  (cons "internal D4 stabilizer move deduplication, exact Benson zero-NN terminal win"
+  (cons "certification, Benson futile-move pruning, and exact boundary-typed endgame"
+  (cons "decomposition directly into KataGo's C++ search using the identical b18c384nbt neural"
+  (cons "network and EIGEN backend (1 thread, Tromp-Taylor rules). On single-position suites,"
+  (cons "Factored KataGo achieves 1,831.95x speedup at 200 visits on a 180-deg rotated opening"
+  (cons "(45.82s -> 0.025s; 200 -> 0 NN evals via 100% D4 cache hits), 521.73x on a"
+  (cons "Benson-decided 9x9 midgame (111.99s -> 0.215s; 415 -> 1 NN eval), 263,471x on a"
+  (cons "4-quadrant Benson-walled 9x9 split endgame (83.78s -> 0.0003s; 363 -> 0 NN evals,"
+  (cons "exact optimal move B9), and 1.27x on a harvested late-endgame position at 500 visits."
+  (cons "Across 30 head-to-head 9x9 GTP games at equal wall-clock time (0.5s/move; 20 games at"
+  (cons "komi 5.5 plus 10 games at komi 6.5), Factored KataGo delivers 4.26x more search visits"
+  (cons "(104,611 vs. 24,581) in 23.90s less total wall time and 101 fewer NN evaluations, with"
+  (cons "+1.20 points/game average score margin (10-10 at komi 5.5; 4-6 at komi 6.5; 978 new D4"
+  (cons "NN cache hits, 60,989 Benson NN evals skipped, 1,351,478 futile moves pruned, 65,418"
+  (cons "internal symmetric moves pruned, and 8 exact zero-NN endgame solves)." nil)))))))))))))))))
 
 -- ==================== SECTION 7: DISCUSSION ====================
 
@@ -378,14 +401,15 @@ sec7-p1 : Block
 sec7-p1 = prose
   (cons "Specifying Go cleanly as a formal mathematical object and factoring its state space"
   (cons "exposes the exact boundary between what follows deductively from the rules and what"
-  (cons "remains coupled. Dihedral and color-swap quotients, symmetric Disjoint-Fiber Superko"
-  (cons "warrants, Benson fixed-point contraction, boundary-typed causal component splitting,"
-  (cons "Conway cut-elimination, and Berlekamp thermography are completely lossless and"
-  (cons "parameter-free. Every downstream algorithm tested — exact Positional-Superko minimax,"
-  (cons "multi-region combinatorial endgame search, proof-number life-and-death search, and"
-  (cons "9x9 Monte Carlo tree search — gains orders-of-magnitude efficiency or direct structural"
-  (cons "acceleration simply by running on the factored quotient representation rather than"
-  (cons "re-discovering symmetry, immortality, and independence inside an unfactored tree." nil))))))))))
+  (cons "remains strategically coupled. Dihedral and color-swap quotients, local-ko-cancelled"
+  (cons "Disjoint-Fiber Superko warrants, early/midgame causal context-fiber compression,"
+  (cons "Benson fixed-point contraction, boundary-typed causal component splitting, Conway"
+  (cons "cut-elimination, and Berlekamp thermography are completely lossless and parameter-free."
+  (cons "Every downstream algorithm tested — exact Positional-Superko minimax through 4x4/3x5,"
+  (cons "native interaction-net context compression, multi-region combinatorial endgame search,"
+  (cons "df-pn life-and-death search, and KataGo's own neural MCTS — gains substantial"
+  (cons "efficiency simply by operating on the factored quotient representation rather than"
+  (cons "re-discovering symmetry, local causal independence, and immortality inside a raw tree." nil)))))))))))
 
 -- ==================== ASSEMBLED SINGLE-SOURCE PAPER VALUE ====================
 
@@ -393,18 +417,18 @@ go-factor-paper : Paper
 go-factor-paper =
   paper
     "Factoring the State Space of Go"
-    "Exact Symmetry Quotients, Benson Fixed-Point Contraction, Combinatorial Game Cut-Elimination, and Certified Search in Cubical Type Theory"
+    "Exact Symmetry Quotients, Causal Context Fibers, Benson Contraction, Conway Cut-Elimination, and Certified Search in Cubical Type Theory"
     "December 2026"
     "Avik Jain (Hyperactive Labs, Inc.)"
-    "2.0"
+    "3.0"
     (cons sec0-h (cons sec0-p1 (cons sec0-p2
     (cons sec1-h (cons sec1-p1 (cons sec1-p2 (cons sec1-p3
     (cons sec2-h (cons sec2-p1 (cons sec2-p2 (cons sec2-p3 (cons sec2-p4 (cons sec2-p5 (cons sec2-p6
     (cons sec3-h (cons sec3-p1 (cons sec3-p2 (cons sec3-p3 (cons sec3-p4
-    (cons sec4-h (cons sec4-p1 (cons sec4-p2 (cons sec4-p3
+    (cons sec4-h (cons sec4-p1 (cons sec4-p2 (cons sec4-p3 (cons sec4-p4
     (cons sec5-h (cons sec5-p1 (cons sec5-p2 (cons sec5-p3 (cons sec5-p4
     (cons sec6-h (cons sec6-p1 (cons sec6-p2 (cons sec6-p3 (cons sec6-p4 (cons sec6-p5
-    (cons sec7-h (cons sec7-p1 nil))))))))))))))))))))))))))))))))))))
+    (cons sec7-h (cons sec7-p1 nil)))))))))))))))))))))))))))))))))))))
 
 -- Built-in lib/paper.hypercubical projections directly from the single Paper value:
 go-paper-markdown : List Word

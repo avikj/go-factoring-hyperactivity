@@ -1,0 +1,272 @@
+{
+  "metadata": {
+    "module": "experiments/go/go_hyperactivity.hypercubical",
+    "library_so": "build/libcubical.so",
+    "imported_hyperactivity_modules": [
+      "lib/core.hypercubical",
+      "lib/fiber.hypercubical",
+      "lib/observation.hypercubical",
+      "lib/structure.hypercubical",
+      "lib/reduction.hypercubical",
+      "lib/repeats.hypercubical",
+      "experiments/go/go_rules.hypercubical",
+      "experiments/go/go_factor.hypercubical",
+      "experiments/go/go_cgt.hypercubical"
+    ],
+    "standalone_compress_module_verified": "lib/compress.hypercubical",
+    "cubical_init_wall_s": 2.945,
+    "total_live_libcubical_calls": 46708,
+    "live_calls_by_entrypoint": {
+      "go-hx-factor-step-w": 20710,
+      "go-bit-d4-canon-2x2": 81,
+      "go-bit-d4-canon-3x3": 19683,
+      "go-hx-compress-local-w": 6182,
+      "go-hx-certify-bound-w": 52
+    },
+    "hand_coded_heuristics": 0,
+    "postulates": 0
+  },
+  "small_board_quotients": {
+    "2x2": {
+      "board_size": "2x2",
+      "raw_colorings": 81,
+      "raw_d4_orbits": 21,
+      "raw_d4z2_orbits": 13,
+      "raw_d4z2_reduction": 6.231,
+      "legal_no_zero_lib_boards": 57,
+      "legal_d4z2_orbits": 8,
+      "reachable_legal_boards": 57,
+      "reachable_d4z2_orbits": 8,
+      "reachable_vertex_reduction": 7.125,
+      "raw_transition_edges": 192,
+      "quotient_transition_edges": 15,
+      "edge_reduction": 12.8,
+      "benson_layer_3x3": null,
+      "wall_s": 0.091
+    },
+    "3x3": {
+      "board_size": "3x3",
+      "raw_colorings": 19683,
+      "raw_d4_orbits": 2862,
+      "raw_d4z2_orbits": 1444,
+      "raw_d4z2_reduction": 13.631,
+      "legal_no_zero_lib_boards": 12675,
+      "legal_d4z2_orbits": 924,
+      "reachable_legal_boards": 12675,
+      "reachable_d4z2_orbits": 924,
+      "reachable_vertex_reduction": 13.718,
+      "raw_transition_edges": 86200,
+      "quotient_transition_edges": 5630,
+      "edge_reduction": 15.311,
+      "benson_layer_3x3": {
+        "canonical_legal_boards_checked": 924,
+        "boards_with_benson_immortal": 138,
+        "total_immortal_vertices_contracted": 1242,
+        "boards_with_multi_component_split": 0,
+        "reference_mismatches": 0
+      },
+      "wall_s": 43.837
+    }
+  },
+  "early_midgame_9x9_causal_context_fiber": {
+    "total_distinct_9x9_boards": 104,
+    "benson_immortal_stones_across_all_boards": 0,
+    "total_raw_state_action_pairs": 6182,
+    "total_distinct_26bit_d4z2_causal_fibers": 341,
+    "overall_state_action_fiber_compression_ratio": 18.129,
+    "mean_raw_legal_moves_per_board": 59.44,
+    "mean_distinct_fibers_per_board": 32.95,
+    "mean_intra_board_action_compression_ratio": 1.804,
+    "cross_board_record_fiber_reuse_pct": 94.25,
+    "mean_causal_light_cone_vertices": 7.25,
+    "median_causal_light_cone_vertices": 6.0,
+    "mean_irrelevant_board_collapsed_pct_before_benson": 91.05,
+    "tactical_events_detected_by_kernel": {
+      "immediate_captures": 22,
+      "suicides": 25,
+      "saves_own_atari": 24
+    },
+    "tromp_taylor_reference_mismatches": 0,
+    "by_phase": {
+      "opening_ply_4_12": {
+        "boards": 26,
+        "benson_immortal_cells_mean": 0.0,
+        "benson_contraction_pct": 0.0,
+        "raw_state_action_pairs": 1888,
+        "distinct_causal_fibers": 86,
+        "corpus_fiber_compression_ratio": 21.953,
+        "mean_intra_board_action_compression": 4.976,
+        "mean_causal_cone_vertices": 5.82,
+        "median_causal_cone_vertices": 5.0,
+        "mean_irrelevant_board_collapsed_pct": 92.82
+      },
+      "early_midgame_ply_14_24": {
+        "boards": 36,
+        "benson_immortal_cells_mean": 0.0,
+        "benson_contraction_pct": 0.0,
+        "raw_state_action_pairs": 2232,
+        "distinct_causal_fibers": 181,
+        "corpus_fiber_compression_ratio": 12.331,
+        "mean_intra_board_action_compression": 1.853,
+        "mean_causal_cone_vertices": 6.97,
+        "median_causal_cone_vertices": 6.0,
+        "mean_irrelevant_board_collapsed_pct": 91.4
+      },
+      "midgame_ply_26_38": {
+        "boards": 42,
+        "benson_immortal_cells_mean": 0.0,
+        "benson_contraction_pct": 0.0,
+        "raw_state_action_pairs": 2062,
+        "distinct_causal_fibers": 306,
+        "corpus_fiber_compression_ratio": 6.739,
+        "mean_intra_board_action_compression": 1.185,
+        "mean_causal_cone_vertices": 8.87,
+        "median_causal_cone_vertices": 8.0,
+        "mean_irrelevant_board_collapsed_pct": 89.05
+      }
+    },
+    "wall_s": 7.271
+  },
+  "lib_compress_record_on_go_fibers": {
+    "module": "lib/compress.hypercubical",
+    "function": "compress-record",
+    "proof_theorem": "compress-record-ok (universal lossless invertibility, #safe)",
+    "stream_raw_bytes": 96,
+    "distinct_fiber_symbols": 9,
+    "compressed_bytes_including_framing": 40,
+    "compression_ratio": 2.4,
+    "bits_per_symbol": 3.333,
+    "lossless_verified": true,
+    "wall_s": 13.723
+  },
+  "multilayer_composed_factorization": {
+    "four_by_four_composed_pipeline": [
+      {
+        "name": "4x4_benson_2eyes_half_settled",
+        "imm_black": 8,
+        "imm_white": 0,
+        "live_vertices": 8,
+        "live_components": 1,
+        "raw_bracket_width_2x": 64,
+        "benson_only_bracket_2x": [
+          0,
+          32
+        ],
+        "benson_only_width_2x": 32,
+        "composed_bracket_2x": [
+          14,
+          18
+        ],
+        "composed_width_2x": 4,
+        "bracket_tightening_factor": 16.0,
+        "alpha2x": 12,
+        "prune_verdict": "CERTIFIED_WIN"
+      },
+      {
+        "name": "4x4_1eye_mortal_no_benson",
+        "imm_black": 0,
+        "imm_white": 0,
+        "live_vertices": 16,
+        "live_components": 1,
+        "raw_bracket_width_2x": 64,
+        "benson_only_bracket_2x": [
+          -32,
+          32
+        ],
+        "benson_only_width_2x": 64,
+        "composed_bracket_2x": [
+          -8,
+          8
+        ],
+        "composed_width_2x": 16,
+        "bracket_tightening_factor": 4.0,
+        "alpha2x": 10,
+        "prune_verdict": "ALPHA_PRUNED"
+      },
+      {
+        "name": "4x4_dual_benson_2eyes_both_sides",
+        "imm_black": 8,
+        "imm_white": 0,
+        "live_vertices": 8,
+        "live_components": 1,
+        "raw_bracket_width_2x": 64,
+        "benson_only_bracket_2x": [
+          0,
+          32
+        ],
+        "benson_only_width_2x": 32,
+        "composed_bracket_2x": [
+          10,
+          20
+        ],
+        "composed_width_2x": 10,
+        "bracket_tightening_factor": 6.4,
+        "alpha2x": 20,
+        "prune_verdict": "ALPHA_PRUNED"
+      },
+      {
+        "name": "4x4_full_board_benson_settled",
+        "imm_black": 16,
+        "imm_white": 0,
+        "live_vertices": 0,
+        "live_components": 0,
+        "raw_bracket_width_2x": 64,
+        "benson_only_bracket_2x": [
+          32,
+          32
+        ],
+        "benson_only_width_2x": 0,
+        "composed_bracket_2x": [
+          32,
+          32
+        ],
+        "composed_width_2x": 0,
+        "bracket_tightening_factor": 64.0,
+        "alpha2x": 30,
+        "prune_verdict": "CERTIFIED_WIN"
+      }
+    ],
+    "multi_region_thermographic_bb": [
+      {
+        "suite": "4_region_endgame",
+        "regions": 4,
+        "exact_value": 8,
+        "values_agree": true,
+        "unfactored_nodes": 65,
+        "factored_libcubical_nodes": 17,
+        "node_reduction_factor": 3.82,
+        "libcubical_bb_prunes": 9,
+        "fiber_tt_hits": 2,
+        "unfactored_wall_s": 0.0,
+        "factored_wall_s": 0.0002
+      },
+      {
+        "suite": "6_region_endgame",
+        "regions": 6,
+        "exact_value": 14,
+        "values_agree": true,
+        "unfactored_nodes": 1957,
+        "factored_libcubical_nodes": 48,
+        "node_reduction_factor": 40.77,
+        "libcubical_bb_prunes": 30,
+        "fiber_tt_hits": 8,
+        "unfactored_wall_s": 0.0013,
+        "factored_wall_s": 0.0005
+      },
+      {
+        "suite": "8_region_endgame",
+        "regions": 8,
+        "exact_value": 22,
+        "values_agree": true,
+        "unfactored_nodes": 109601,
+        "factored_libcubical_nodes": 115,
+        "node_reduction_factor": 953.05,
+        "libcubical_bb_prunes": 79,
+        "fiber_tt_hits": 20,
+        "unfactored_wall_s": 0.1485,
+        "factored_wall_s": 0.0016
+      }
+    ],
+    "wall_s": 0.176
+  }
+}

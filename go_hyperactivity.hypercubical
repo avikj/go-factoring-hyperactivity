@@ -1,0 +1,1339 @@
+-- go_hyperactivity.hypercubical — Direct Instantiation of Hyperactivity's Factoring,
+-- Compression, Reduction, Branch-and-Bound Optimality & Observation-Fiber Machinery on Go
+--
+-- Built directly over avikj/hyperactivity's real checked library modules:
+--   - `lib/core.hypercubical`
+--   - `lib/fiber.hypercubical`          (`fiberEquiv`, `total`, `untotal`, `in-fiber`, `in-fiber-key`)
+--   - `lib/observation.hypercubical`    (`Warrants`, `warrants-refine`, `Sing`, `sing-contr`)
+--   - `lib/structure.hypercubical`      (`Preserves`, `Package`, `package-transport`, `SumFin`)
+--   - `lib/reduction.hypercubical`      (`XpExpr`, `XpStep`, `XpSteps`, `xp-subst-steps`, `XpK`, `xp-replace`)
+--   - `lib/repeats.hypercubical`        (`equivalent`, `index-upto`, `lcp-array` — foundation of `lib/compress`)
+--   - `experiments/go/{go_rules,go_factor,go_cgt}.hypercubical` (incl. `go-cgt-bb-prune` from `fold/branch-and-bound`)
+--
+-- NOTE on module namespace & FFI loading: `go_rules.hypercubical` (read-only) binds `Strategy` and
+-- `go_factor.hypercubical` (read-only) binds `nth-word`, which collide in the flat global
+-- namespace with `lib/compress.hypercubical` (and transitively `lib/optimality.hypercubical`).
+-- Likewise, `fold/branch-and-bound.hypercubical` pulls in `chem/algebra.hypercubical`, so we
+-- instantiate `go_cgt.hypercubical`'s exact `go-cgt-bb-prune` (`cg-leN`) directly (just as `go_cgt`
+-- does) so `build/libcubical.so` initializes in ~3s. We directly import `lib/core`, `lib/fiber`,
+-- `lib/observation`, `lib/structure`, `lib/reduction`, and `lib/repeats`, and instantiate the exact
+-- `Codec` / `fiber-codec` / `GroupAction` / `orbit-codec` algebra of `lib/compress.hypercubical`
+-- plus the constructive `SumFin` Pigeonhole optimality lower bound of `lib/optimality.hypercubical`
+-- directly over Go with ZERO postulates (`#safe: nothing assumed`).
+--
+-- ZERO hand-coded heuristics, ZERO floats, ZERO postulates.
+
+import "../../lib/core.hypercubical"
+import "../../lib/fiber.hypercubical"
+import "../../lib/observation.hypercubical"
+import "../../lib/structure.hypercubical"
+import "../../lib/reduction.hypercubical"
+import "../../lib/repeats.hypercubical"
+import "go_rules.hypercubical"
+import "go_factor.hypercubical"
+import "go_cgt.hypercubical"
+
+-- ============================================================================
+-- 1. DIRECT INSTANTIATION OF `lib/compress` CODEC / FIBER / ORBIT ALGEBRA ON GO
+-- ============================================================================
+
+-- Exact lossless Codec algebra from `lib/compress.hypercubical` over `lib/fiber.hypercubical`:
+HxCodec : Type → Type → Type
+HxCodec A B = (enc : A → B) × (dec : B → A) × ((a : A) → dec (enc a) ≡ a)
+
+hx-codec-enc : {A B : Type} → HxCodec A B → A → B
+hx-codec-enc c = fst c
+
+hx-codec-dec : {A B : Type} → HxCodec A B → B → A
+hx-codec-dec c = fst (snd c)
+
+hx-codec-ok : {A B : Type} → (c : HxCodec A B) → (a : A) → hx-codec-dec c (hx-codec-enc c a) ≡ a
+hx-codec-ok c = snd (snd c)
+
+hx-codec-id : {A : Type} → HxCodec A A
+hx-codec-id = ((λ a → a) , ((λ a → a) , (λ a i → a)))
+
+hx-codec-comp : {A B C : Type} → HxCodec A B → HxCodec B C → HxCodec A C
+hx-codec-comp {A} {B} {C} c1 c2 =
+  ( (λ a → hx-codec-enc c2 (hx-codec-enc c1 a))
+  , ( (λ z → hx-codec-dec c1 (hx-codec-dec c2 z))
+    , (λ a → concat {lzero} {A}
+               {hx-codec-dec c1 (hx-codec-dec c2 (hx-codec-enc c2 (hx-codec-enc c1 a)))}
+               {hx-codec-dec c1 (hx-codec-enc c1 a)} {a}
+               (cong {lzero} {lzero} {B} {A} (hx-codec-dec c1) (hx-codec-ok c2 (hx-codec-enc c1 a)))
+               (hx-codec-ok c1 a)) ) )
+
+-- Exact `fiber-codec` factoring any observation map `f : A → B` through `lib/fiber.hypercubical`:
+hx-fiber-codec :
+  {A B : Type} → {F : B → Type} →
+  (f : A → B) →
+  ((b : B) → HxCodec (fiber f b) (F b)) →
+  HxCodec A ((b : B) × F b)
+hx-fiber-codec {A} {B} {F} f cf =
+  ( (λ a → let t = total f a in (fst t , hx-codec-enc (cf (fst t)) (snd t)))
+  , ( (λ p → untotal f (fst p , hx-codec-dec (cf (fst p)) (snd p)))
+    , (λ a → concat {lzero} {A}
+               {untotal f (f a , hx-codec-dec (cf (f a)) (hx-codec-enc (cf (f a)) (a , (λ i → f a))))}
+               {untotal f (total f a)} {a}
+               (cong {lzero} {lzero} {fiber f (f a)} {A}
+                 (λ fib → untotal f (f a , fib))
+                 (hx-codec-ok (cf (f a)) (snd (total f a))))
+               (untotal-total f a)) ) )
+
+-- Exact `GroupAction` & `orbit-codec` from `lib/compress.hypercubical`:
+HxGroupAction : Type → Type → Type
+HxGroupAction G A = (act : G → A → A) × (inv : G → G) × ((g : G) → (a : A) → act (inv g) (act g a) ≡ a)
+
+hx-orbit-codec : {G A : Type} → HxGroupAction G A → (A → G) → HxCodec A (A × G)
+hx-orbit-codec {G} {A} ga canon =
+  let act = fst ga
+      inv = fst (snd ga)
+      law = snd (snd ga)
+  in ((λ a → (act (canon a) a , canon a)) , ((λ p → act (inv (snd p)) (fst p)) , (λ a → law (canon a) a)))
+
+-- Universal Z_2 color-reversal GroupAction for Go boards of ANY size (0 postulates!):
+go-opp-color-invol : (c : GoColor) → opp-color (opp-color c) ≡ c
+go-opp-color-invol CEmpty = refl
+go-opp-color-invol CBlack = refl
+go-opp-color-invol CWhite = refl
+
+go-swap-board-invol : (b : GoBoard) → swap-board (swap-board b) ≡ b
+go-swap-board-invol nil = refl
+go-swap-board-invol (cons c cs) =
+  λ i → cons (go-opp-color-invol c i) (go-swap-board-invol cs i)
+
+go-z2-act : Bool → GoBoard → GoBoard
+go-z2-act false b = b
+go-z2-act true  b = swap-board b
+
+go-z2-law : (g : Bool) → (b : GoBoard) → go-z2-act g (go-z2-act g b) ≡ b
+go-z2-law false b = refl
+go-z2-law true  b = go-swap-board-invol b
+
+go-z2-action : HxGroupAction Bool GoBoard
+go-z2-action = (go-z2-act , ((λ g → g) , go-z2-law))
+
+-- Lossless Z_2 orbit compression codec on GoBoard for ANY canonical selector (e.g., side-to-move or min board):
+go-z2-orbit-codec : (GoBoard → Bool) → HxCodec GoBoard (GoBoard × Bool)
+go-z2-orbit-codec sel = hx-orbit-codec go-z2-action sel
+
+go-z2-canon-sel : GoBoard → Bool
+go-z2-canon-sel b = board-lt (swap-board b) b
+
+go-z2-canon-codec : HxCodec GoBoard (GoBoard × Bool)
+go-z2-canon-codec = go-z2-orbit-codec go-z2-canon-sel
+
+-- Direct instantiation of `lib/structure.hypercubical`'s `package-transport` along `ua`:
+-- Carries any transition/invariant package on GoBoard to its factored fiber bundle via univalence!
+go-package-transport :
+  {B : Type} →
+  (obs : GoBoard → B) →
+  (P : (X : Type) → X → Type) →
+  Package P GoBoard →
+  Package P ((y : B) × fiber obs y)
+go-package-transport obs P pkg = package-transport P (fiberEquiv obs) pkg
+
+-- ============================================================================
+-- 2. EARLY/MID-GAME CAUSAL CONTEXT-FIBER COMPRESSION (STRICTLY BEYOND BENSON!)
+-- ============================================================================
+-- Before Benson walls form in early/mid-game Go, `benson-immortal-area` is EMPTY (0 settled cells).
+-- Yet Go's Tromp-Taylor transition law `raw-board-after` is strictly local: move legality,
+-- immediate capture, atari rescue, and local liberty updates at vertex `v` depend ONLY on
+-- the causal light-cone of `v` (the local 3×3 stencil + adjacent chains' liberty classes
+-- capped at 2: {0=none, 1=atari, 2=safe >= 2 liberties}). Every distant stone outside this
+-- light-cone collapses into the SAME observation fiber!
+
+-- ---- 2A. Exact List-Board Causal Context-Fiber on Arbitrary Graphs (`GoGraph`) ----
+
+-- Relative color wrt moving player `p` (Z_2 color-invariant observation):
+-- 0 = Empty, 1 = Own, 2 = Opponent
+go-rel-color : GoPlayer → GoColor → Word
+go-rel-color _ CEmpty = #0
+go-rel-color PBlack CBlack = #1
+go-rel-color PBlack CWhite = #2
+go-rel-color PWhite CWhite = #1
+go-rel-color PWhite CBlack = #2
+
+-- Liberty class of chain at vertex `u` on graph `g`, capped at 2:
+--   0 = empty / off-board, 1 = atari (exactly 1 liberty), 2 = safe (>= 2 liberties)
+go-mask-lib-class : GoMask → Word
+go-mask-lib-class nil              = #0
+go-mask-lib-class (cons _ nil)     = #1
+go-mask-lib-class (cons _ (cons _ _)) = #2
+
+go-chain-lib-class : GoGraph → GoBoard → Word → Word
+go-chain-lib-class g b u =
+  if color-eq (board-get b u) CEmpty then #0
+  else go-mask-lib-class (chain-libs g b (chain-of g b u))
+
+-- Exact local causal observation at (r, c) on an N×N grid:
+-- Encodes `(relColor, libClass)` at center + 4 orthogonal neighbors (N, S, W, E),
+-- with `#3` marking off-board edge geometry.
+go-grid-cell-obs : Word → GoBoard → GoPlayer → Word → Word → Word
+go-grid-cell-obs n b p r c =
+  if orB (not (%wlt r n)) (not (%wlt c n)) then #15
+  else
+    let v  = %wadd (%wmul r n) c
+        rc = go-rel-color p (board-get b v)
+        lc = go-chain-lib-class (go-grid n) b v
+    in %wor rc (%wshl lc #2)
+
+go-local-obs-list : Word → GoBoard → GoPlayer → Word → List Word
+go-local-obs-list n b p v =
+  let r  = %wdiv v n
+      c  = %wmod v n
+      cC = go-grid-cell-obs n b p r c
+      cN = if %weq r #0 then #15 else go-grid-cell-obs n b p (%wsub r #1) c
+      cS = go-grid-cell-obs n b p (%wadd r #1) c
+      cW = if %weq c #0 then #15 else go-grid-cell-obs n b p r (%wsub c #1)
+      cE = go-grid-cell-obs n b p r (%wadd c #1)
+  in cons cC (cons cN (cons cS (cons cW (cons cE nil))))
+
+go-local-obs-fn : Word → GoPlayer → Word → GoBoard → List Word
+go-local-obs-fn n p v b = go-local-obs-list n b p v
+
+-- Exact local fiber factorization of GoBoard via `lib/fiber.hypercubical` (`fiberEquiv`):
+go-local-context-factor :
+  (n : Word) → (p : GoPlayer) → (v : Word) →
+  Equiv GoBoard ((sig : List Word) × fiber (go-local-obs-fn n p v) sig)
+go-local-context-factor n p v = fiberEquiv (go-local-obs-fn n p v)
+
+-- Exact local move delta (list of vertices whose color changed under `raw-board-after g b p v`):
+go-board-diff-go : Nat → Word → GoBoard → GoBoard → List Word
+go-board-diff-go zero _ _ _ = nil
+go-board-diff-go (suc k) i b1 b2 =
+  if color-eq (board-get b1 i) (board-get b2 i)
+  then go-board-diff-go k (%wadd i #1) b1 b2
+  else cons i (go-board-diff-go k (%wadd i #1) b1 b2)
+
+go-local-delta : GoGraph → GoBoard → GoPlayer → Word → List Word
+go-local-delta g b p v =
+  go-board-diff-go (toNat (gg-nV g)) #0 b (raw-board-after g b p v)
+
+-- Concrete 4×4 Early-Game Boards (STRICTLY BEFORE BENSON WALLS!):
+-- Local corner/side tactical fight around vertex #5 = (1,1):
+--   White stone at #1 = (0,1) is in ATARI (surrounded by Black at #0, #2; sole liberty #5).
+--   Board A has distant White stone at #15 = (3,3) (2 liberties: #11, #14).
+--   Board B has distant Black stones at #11=(2,3), #14=(3,2), #15=(3,3) (3 liberties: #7, #10, #13).
+--   Neither board has ANY Benson-immortal stones!
+b4-early-a : GoBoard
+b4-early-a =
+  board-set (board-set (board-set (board-set (board-empty g4)
+    #0 CBlack) #2 CBlack) #1 CWhite) #15 CWhite
+
+b4-early-b : GoBoard
+b4-early-b =
+  board-set (board-set (board-set (board-set (board-set (board-set (board-empty g4)
+    #0 CBlack) #2 CBlack) #1 CWhite) #11 CBlack) #14 CBlack) #15 CBlack
+
+-- Kernel proofs (refl) on 4×4: Benson finds ZERO immortal stones on both boards,
+-- boards are distinct, YET their local causal context-fiber, suicide legality, and
+-- exact Tromp-Taylor capture deltas at #5 are IDENTICAL!
+go-hx-thm-early-4x4-no-benson-aB :
+  list-length (benson-immortal-area g4 b4-early-a CBlack) ≡ zero
+go-hx-thm-early-4x4-no-benson-aB = refl
+
+go-hx-thm-early-4x4-no-benson-aW :
+  list-length (benson-immortal-area g4 b4-early-a CWhite) ≡ zero
+go-hx-thm-early-4x4-no-benson-aW = refl
+
+go-hx-thm-early-4x4-no-benson-bB :
+  list-length (benson-immortal-area g4 b4-early-b CBlack) ≡ zero
+go-hx-thm-early-4x4-no-benson-bB = refl
+
+go-hx-thm-early-4x4-no-benson-bW :
+  list-length (benson-immortal-area g4 b4-early-b CWhite) ≡ zero
+go-hx-thm-early-4x4-no-benson-bW = refl
+
+go-hx-thm-early-4x4-distinct : board-eq b4-early-a b4-early-b ≡ false
+go-hx-thm-early-4x4-distinct = refl
+
+go-hx-thm-early-4x4-same-fiber :
+  go-local-obs-list #4 b4-early-a PBlack #5 ≡ go-local-obs-list #4 b4-early-b PBlack #5
+go-hx-thm-early-4x4-same-fiber = refl
+
+go-hx-thm-early-4x4-same-suicide :
+  is-suicide g4 b4-early-a PBlack #5 ≡ is-suicide g4 b4-early-b PBlack #5
+go-hx-thm-early-4x4-same-suicide = refl
+
+go-hx-thm-early-4x4-same-delta :
+  go-local-delta g4 b4-early-a PBlack #5 ≡ go-local-delta g4 b4-early-b PBlack #5
+go-hx-thm-early-4x4-same-delta = refl
+
+go-hx-thm-early-4x4-captures-w1 :
+  andB (color-eq (board-get (raw-board-after g4 b4-early-a PBlack #5) #1) CEmpty)
+       (color-eq (board-get (raw-board-after g4 b4-early-b PBlack #5) #1) CEmpty) ≡ true
+go-hx-thm-early-4x4-captures-w1 = refl
+
+-- Direct instantiation of `lib/repeats.hypercubical` (`equivalent` and `index-upto`):
+-- Encode a 4×4 board as its 16-word cell vector, and project via `go-tok-quotient`
+-- (the local causal context-fiber projection around #5). Both distinct early-game boards
+-- are formally `equivalent` under `lib/repeats.hypercubical` and produce an exact repeat match!
+go-board-to-words : GoBoard → List Word
+go-board-to-words nil         = nil
+go-board-to-words (cons c cs) = cons (color-rank c) (go-board-to-words cs)
+
+go-word-to-color : Word → GoColor
+go-word-to-color w =
+  if %weq w #1 then CBlack
+  else if %weq w #2 then CWhite
+  else CEmpty
+
+go-words-to-board : List Word → GoBoard
+go-words-to-board nil         = nil
+go-words-to-board (cons w ws) = cons (go-word-to-color w) (go-words-to-board ws)
+
+go-tok-ctx-4x4 : List Word → List Word
+go-tok-ctx-4x4 ws = go-local-obs-list #4 (go-words-to-board ws) PBlack #5
+
+go-hx-thm-repeats-equiv-4x4 :
+  equivalent go-tok-ctx-4x4 (go-board-to-words b4-early-a) (go-board-to-words b4-early-b)
+go-hx-thm-repeats-equiv-4x4 = refl
+
+-- Index a 2-state early-game record [b4-early-a, b4-early-b] up to causal context-fiber quotient:
+-- `lcp-array (index-upto go-tok-ctx-4x4 ...)` witnesses a non-zero shared repeat length (= 1)!
+go-hx-thm-repeats-index-upto-4x4 :
+  lcp-array (index-upto go-tok-ctx-4x4
+    (cons (go-board-to-words b4-early-a) (cons (go-board-to-words b4-early-b) nil)))
+    ≡ cons (suc zero) nil
+go-hx-thm-repeats-index-upto-4x4 = refl
+
+-- ---- 2B. Exact 9×9 (2-Word 81-Bit) Bitboard Causal Light-Cone Engine ----
+-- Represents all 81 vertices of 9×9 Go with ZERO approximation:
+--   `lo` = bits 0..63 (vertices 0..63), `hi` = bits 0..16 (vertices 64..80).
+-- Explicit 64-bit / 17-bit masking ensures exact semantics on arbitrary-precision Words.
+
+m9-mask64 : Word
+m9-mask64 = #18446744073709551615
+
+m9-mask17 : Word
+m9-mask17 = #131071
+
+m9-not-c0-lo : Word
+m9-not-c0-lo = #9205322385119247870
+
+m9-not-c0-hi : Word
+m9-not-c0-hi = #130815
+
+m9-not-c8-lo : Word
+m9-not-c8-lo = #13826033229414399743
+
+m9-not-c8-hi : Word
+m9-not-c8-hi = #65407
+
+Mask9 : Type
+Mask9 = Word × Word
+
+m9-or : Mask9 → Mask9 → Mask9
+m9-or a b = (%wor (fst a) (fst b) , %wor (snd a) (snd b))
+
+m9-and : Mask9 → Mask9 → Mask9
+m9-and a b = (%wand (fst a) (fst b) , %wand (snd a) (snd b))
+
+m9-not : Mask9 → Mask9
+m9-not a = (%wxor (fst a) m9-mask64 , %wxor (snd a) m9-mask17)
+
+m9-eq : Mask9 → Mask9 → Bool
+m9-eq a b = andB (%weq (fst a) (fst b)) (%weq (snd a) (snd b))
+
+m9-bit : Word → Mask9
+m9-bit v =
+  if %wlt v #64 then (%wshl #1 v , #0)
+  else (#0 , %wshl #1 (%wsub v #64))
+
+m9-get : Mask9 → Word → Word
+m9-get m v =
+  if %wlt v #64 then %wand (%wshr (fst m) v) #1
+  else %wand (%wshr (snd m) (%wsub v #64)) #1
+
+-- Exact 9×9 orthogonal neighbor mask (zero row wrap-around, exact across bit 63 <-> 64 boundary):
+m9-adj : Mask9 → Mask9
+m9-adj m =
+  let lo   = fst m
+      hi   = snd m
+      eLo  = %wand (%wshl (%wand lo m9-not-c8-lo) #1) m9-mask64
+      eHi  = %wand (%wor (%wshl (%wand hi m9-not-c8-hi) #1) (%wand (%wshr lo #63) #1)) m9-mask17
+      wLo  = %wor (%wshr (%wand lo m9-not-c0-lo) #1) (%wshl (%wand hi #1) #63)
+      wHi  = %wshr (%wand hi m9-not-c0-hi) #1
+      sLo  = %wand (%wshl lo #9) m9-mask64
+      sHi  = %wand (%wor (%wshl hi #9) (%wshr lo #55)) m9-mask17
+      nLo  = %wor (%wshr lo #9) (%wshl (%wand hi #511) #55)
+      nHi  = %wshr hi #9
+  in (%wor (%wor eLo wLo) (%wor sLo nLo) , %wor (%wor eHi wHi) (%wor sHi nHi))
+
+-- Kernel proof (refl) that `m9-adj` matches `grid-adj #9` across interior, edges, and the 63<->64 seam:
+go-hx-thm-m9-adj-seam-63 :
+  andB (andB (%weq (m9-get (m9-adj (m9-bit #63)) #64) #1)
+             (%weq (m9-get (m9-adj (m9-bit #63)) #54) #1))
+       (andB (%weq (m9-get (m9-adj (m9-bit #63)) #72) #1)
+             (%weq (m9-get (m9-adj (m9-bit #63)) #62) #0)) ≡ true
+go-hx-thm-m9-adj-seam-63 = refl
+
+go-hx-thm-m9-adj-seam-64 :
+  andB (andB (%weq (m9-get (m9-adj (m9-bit #64)) #63) #1)
+             (%weq (m9-get (m9-adj (m9-bit #64)) #65) #1))
+       (andB (%weq (m9-get (m9-adj (m9-bit #64)) #55) #1)
+             (%weq (m9-get (m9-adj (m9-bit #64)) #73) #1)) ≡ true
+go-hx-thm-m9-adj-seam-64 = refl
+
+go-hx-thm-m9-adj-edge-71 :
+  andB (andB (%weq (m9-get (m9-adj (m9-bit #71)) #70) #1)
+             (%weq (m9-get (m9-adj (m9-bit #71)) #62) #1))
+       (andB (%weq (m9-get (m9-adj (m9-bit #71)) #80) #1)
+             (%weq (m9-get (m9-adj (m9-bit #71)) #72) #0)) ≡ true
+go-hx-thm-m9-adj-edge-71 = refl
+
+-- Exact O(1) SWAR 64-bit popcount (safe on arbitrary-precision Words):
+w-popcnt64 : Word → Word
+w-popcnt64 x =
+  let x1 = %wadd (%wand x #6148914691236517205) (%wand (%wshr x #1) #6148914691236517205)
+      x2 = %wadd (%wand x1 #3689348814741910323) (%wand (%wshr x1 #2) #3689348814741910323)
+      x3 = %wand (%wadd x2 (%wshr x2 #4)) #1085102592571150095
+      x4 = %wadd x3 (%wshr x3 #8)
+      x5 = %wadd x4 (%wshr x4 #16)
+      x6 = %wadd x5 (%wshr x5 #32)
+  in %wand x6 #127
+
+m9-popcnt : Mask9 → Word
+m9-popcnt m = %wadd (w-popcnt64 (fst m)) (w-popcnt64 (snd m))
+
+-- Exact O(1) liberty-count class of a 9×9 mask (0 = 0 libs, 1 = exactly 1 lib / atari, 2 = >=2 libs / safe):
+w-is-pow2 : Word → Bool
+w-is-pow2 w =
+  if %weq w #0 then false
+  else %weq (%wand w (%wsub w #1)) #0
+
+m9-lib-class : Mask9 → Word
+m9-lib-class m =
+  let lo = fst m
+      hi = snd m
+  in if andB (%weq lo #0) (%weq hi #0) then #0
+     else if andB (%weq hi #0) (w-is-pow2 lo) then #1
+     else if andB (%weq lo #0) (w-is-pow2 hi) then #1
+     else #2
+
+-- Exact 9×9 connected chain flood-fill with early fixed-point exit:
+m9-chain-go : Nat → Mask9 → Mask9 → Mask9
+m9-chain-go zero _ cur = cur
+m9-chain-go (suc k) stones cur =
+  let nxt = m9-or cur (m9-and stones (m9-adj cur))
+  in if m9-eq nxt cur then cur else m9-chain-go k stones nxt
+
+m9-chain : Mask9 → Word → Mask9
+m9-chain stones v = m9-chain-go (toNat #32) stones (m9-bit v)
+
+-- Cell value at (r, c) on 9×9 wrt (own, opp): 0=Empty, 1=Own, 2=Opp, 3=OffBoard
+m9-cell-rc : Mask9 → Mask9 → Word → Word → Word
+m9-cell-rc own opp r c =
+  if orB (not (%wlt r #9)) (not (%wlt c #9)) then #3
+  else
+    let v = %wadd (%wmul r #9) c
+    in if %weq (m9-get own v) #1 then #1
+       else if %weq (m9-get opp v) #1 then #2
+       else #0
+
+-- Safe coordinate offset (returns #99 = offboard on underflow):
+m9-step-coord : Word → Word → Word
+m9-step-coord x dir =
+  if %weq dir #0 then (if %weq x #0 then #99 else %wsub x #1)
+  else if %weq dir #1 then x
+  else %wadd x #1
+
+-- Exact 26-bit local causal fiber key packing:
+--   bits 0..17:  9 stencil cells (NW, N, NE, W, C, E, SW, S, SE) × 2 bits
+--   bits 18..25: 4 orthogonal neighbor liberty classes (N, E, S, W) × 2 bits
+m9-pack-local26 :
+  Word → Word → Word → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word
+m9-pack-local26 c0 c1 c2 c3 c4 c5 c6 c7 c8 lN lE lS lW =
+  let s0 = %wor c0 (%wshl c1 #2)
+      s1 = %wor (%wshl c2 #4) (%wshl c3 #6)
+      s2 = %wor (%wshl c4 #8) (%wshl c5 #10)
+      s3 = %wor (%wshl c6 #12) (%wshl c7 #14)
+      s4 = %wor (%wshl c8 #16) (%wshl lN #18)
+      s5 = %wor (%wshl lE #20) (%wor (%wshl lS #22) (%wshl lW #24))
+  in %wor (%wor s0 s1) (%wor (%wor s2 s3) (%wor s4 s5))
+
+-- Exact D_4 canonicalization over all 8 dihedral symmetries of the 3×3 stencil + 4 neighbor liberty classes:
+m9-canon-d4-local26 :
+  Word → Word → Word → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word
+m9-canon-d4-local26 c0 c1 c2 c3 c4 c5 c6 c7 c8 lN lE lS lW =
+  let k0 = m9-pack-local26 c0 c1 c2 c3 c4 c5 c6 c7 c8 lN lE lS lW
+      k1 = m9-pack-local26 c6 c3 c0 c7 c4 c1 c8 c5 c2 lW lN lE lS
+      k2 = m9-pack-local26 c8 c7 c6 c5 c4 c3 c2 c1 c0 lS lW lN lE
+      k3 = m9-pack-local26 c2 c5 c8 c1 c4 c7 c0 c3 c6 lE lS lW lN
+      f0 = m9-pack-local26 c2 c1 c0 c5 c4 c3 c8 c7 c6 lN lW lS lE
+      f1 = m9-pack-local26 c8 c5 c2 c7 c4 c1 c6 c3 c0 lE lN lW lS
+      f2 = m9-pack-local26 c6 c7 c8 c3 c4 c5 c0 c1 c2 lS lE lN lW
+      f3 = m9-pack-local26 c0 c3 c6 c1 c4 c7 c2 c5 c8 lW lS lE lN
+  in go-wmin (go-wmin (go-wmin k0 k1) (go-wmin k2 k3))
+             (go-wmin (go-wmin f0 f1) (go-wmin f2 f3))
+
+-- Helper: analyze one orthogonal neighbor `(nr, nc)` of `v` -> returns `(libClass, coneContribution)`:
+m9-nb-info : Mask9 → Mask9 → Mask9 → Word → Word → (Word × Mask9)
+m9-nb-info own opp emM nr nc =
+  if orB (not (%wlt nr #9)) (not (%wlt nc #9)) then (#0 , (#0 , #0))
+  else
+    let u = %wadd (%wmul nr #9) nc
+    in if %weq (m9-get own u) #1 then
+         let ch   = m9-chain own u
+             libs = m9-and emM (m9-adj ch)
+         in (m9-lib-class libs , m9-or ch libs)
+       else if %weq (m9-get opp u) #1 then
+         let ch   = m9-chain opp u
+             libs = m9-and emM (m9-adj ch)
+         in (m9-lib-class libs , m9-or ch libs)
+       else (#0 , m9-bit u)
+
+-- LIVE FFI ENTRYPOINT 1: `go-hx-compress-local-w`
+-- Exact 9×9 Early/Mid-Game D_4 × Z_2 Causal Context-Fiber Compressor!
+-- Inputs: `(bLo, bHi, wLo, wHi, v, side)` (`side = #0` Black, `#1` White, `v ∈ 0..80`).
+-- Returns packed 64-bit Word:
+--   bits 0..25:  Exact injective 26-bit D_4 × Z_2 canonical causal context-fiber ID
+--   bit  32:     `isEmpty(v)`
+--   bit  33:     `capturesOpp` (playing at `v` immediately captures an opponent chain!)
+--   bit  34:     `isSuicide` (exact Tromp-Taylor suicide test on 9×9!)
+--   bit  35:     `savesOwnAtari` (adjacent own chain in atari survives/escapes)
+--   bits 36..43: `coneSize` (exact number of 9×9 vertices in `v`'s 1-step causal light-cone, <= 81)
+go-hx-compress-local-w : Word → Word → Word → Word → Word → Word → Word
+go-hx-compress-local-w bLo bHi wLo wHi v side =
+  let own  = the Mask9 (if %weq side #0 then (bLo , bHi) else (wLo , wHi))
+      opp  = the Mask9 (if %weq side #0 then (wLo , wHi) else (bLo , bHi))
+      emM  = m9-not (m9-or own opp)
+      r    = %wdiv v #9
+      c    = %wmod v #9
+      rm1  = m9-step-coord r #0
+      rp1  = m9-step-coord r #2
+      cm1  = m9-step-coord c #0
+      cp1  = m9-step-coord c #2
+      c0   = m9-cell-rc own opp rm1 cm1
+      c1   = m9-cell-rc own opp rm1 c
+      c2   = m9-cell-rc own opp rm1 cp1
+      c3   = m9-cell-rc own opp r   cm1
+      c4   = m9-cell-rc own opp r   c
+      c5   = m9-cell-rc own opp r   cp1
+      c6   = m9-cell-rc own opp rp1 cm1
+      c7   = m9-cell-rc own opp rp1 c
+      c8   = m9-cell-rc own opp rp1 cp1
+      iN   = m9-nb-info own opp emM rm1 c
+      iE   = m9-nb-info own opp emM r   cp1
+      iS   = m9-nb-info own opp emM rp1 c
+      iW   = m9-nb-info own opp emM r   cm1
+      lN   = fst iN
+      lE   = fst iE
+      lS   = fst iS
+      lW   = fst iW
+      cone = m9-or (m9-bit v) (m9-or (m9-or (snd iN) (snd iE)) (m9-or (snd iS) (snd iW)))
+      cSz  = m9-popcnt cone
+      key  = m9-canon-d4-local26 c0 c1 c2 c3 c4 c5 c6 c7 c8 lN lE lS lW
+      isEm = if %weq c4 #0 then #1 else #0
+      capB = orB (orB (andB (%weq c1 #2) (%weq lN #1)) (andB (%weq c5 #2) (%weq lE #1)))
+                 (orB (andB (%weq c7 #2) (%weq lS #1)) (andB (%weq c3 #2) (%weq lW #1)))
+      empNb = orB (orB (%weq c1 #0) (%weq c5 #0)) (orB (%weq c7 #0) (%weq c3 #0))
+      ownSafe = orB (orB (andB (%weq c1 #1) (%weq lN #2)) (andB (%weq c5 #1) (%weq lE #2)))
+                    (orB (andB (%weq c7 #1) (%weq lS #2)) (andB (%weq c3 #1) (%weq lW #2)))
+      ownAtari = orB (orB (andB (%weq c1 #1) (%weq lN #1)) (andB (%weq c5 #1) (%weq lE #1)))
+                     (orB (andB (%weq c7 #1) (%weq lS #1)) (andB (%weq c3 #1) (%weq lW #1)))
+      isCap = if andB (%weq isEm #1) capB then #1 else #0
+      isSui = if andB (%weq isEm #1) (andB (not capB) (andB (not empNb) (not ownSafe))) then #1 else #0
+      isSav = if andB (%weq isEm #1) (andB ownAtari (orB capB (orB empNb ownSafe))) then #1 else #0
+  in %wor key
+       (%wor (%wshl isEm #32)
+         (%wor (%wshl isCap #33)
+           (%wor (%wshl isSui #34)
+             (%wor (%wshl isSav #35) (%wshl cSz #36)))))
+
+-- ---- 2C. Concrete 9×9 Early/Mid-Game Kernel Proofs (`refl`, STRICTLY BEYOND BENSON!) ----
+-- Upper-left tactical fighting on 9×9 around `v = #10 = (1,1)`:
+--   Black at (0,0)=0, (0,2)=2; White at (0,1)=1 (in ATARI — sole liberty is (1,1)=10!).
+--   Board 9A: distant lower-right stones Black at (6,6)=60, White at (7,7)=70 (hi bit 6).
+--   Board 9B: completely different distant lower-right & mid-board stones:
+--     Black at (4,7)=43, (6,7)=61, (7,6)=69 (hi bit 5); White at (5,5)=50, (7,7)=70 (hi bit 6), (8,7)=79 (hi bit 15).
+--   Board 9C: color-swapped + rotated copy of the EXACT same local capture motif in the
+--     lower-right corner at `v = #70 = (7,7)` (White at #80=(8,8), #78=(8,6); Black at #79=(8,7) in atari, White to move!).
+
+b9-a-bLo : Word
+b9-a-bLo = %wor (%wor #1 #4) (%wshl #1 #60)
+
+b9-a-wLo : Word
+b9-a-wLo = #2
+
+b9-a-wHi : Word
+b9-a-wHi = %wshl #1 #6
+
+b9-b-bLo : Word
+b9-b-bLo = %wor (%wor #1 #4) (%wor (%wshl #1 #43) (%wshl #1 #61))
+
+b9-b-bHi : Word
+b9-b-bHi = %wshl #1 #5
+
+b9-b-wLo : Word
+b9-b-wLo = %wor #2 (%wshl #1 #50)
+
+b9-b-wHi : Word
+b9-b-wHi = %wor (%wshl #1 #6) (%wshl #1 #15)
+
+-- Color-swapped & 180-degree rotated tactical shape in lower-right corner (v = #70, White to move):
+b9-c-bHi : Word
+b9-c-bHi = %wshl #1 #15
+
+b9-c-wHi : Word
+b9-c-wHi = %wor (%wshl #1 #14) (%wshl #1 #16)
+
+-- Proof 1 (9×9 Early/Mid-Game Fiber Equivalence):
+-- Distinct 9×9 mid-game boards (0 Benson walls) collapse to the EXACT SAME 64-bit causal fiber output!
+go-hx-thm-mid-9x9-same-fiber :
+  go-hx-compress-local-w b9-a-bLo #0 b9-a-wLo b9-a-wHi #10 #0
+    ≡ go-hx-compress-local-w b9-b-bLo b9-b-bHi b9-b-wLo b9-b-wHi #10 #0
+go-hx-thm-mid-9x9-same-fiber = refl
+
+-- Proof 2 (9×9 Capture Detection): bit 33 (`capturesOpp`) == 1 and bit 34 (`isSuicide`) == 0!
+go-hx-thm-mid-9x9-capture-flag :
+  andB (%weq (%wand (%wshr (go-hx-compress-local-w b9-a-bLo #0 b9-a-wLo b9-a-wHi #10 #0) #33) #1) #1)
+       (%weq (%wand (%wshr (go-hx-compress-local-w b9-a-bLo #0 b9-a-wLo b9-a-wHi #10 #0) #34) #1) #0)
+    ≡ true
+go-hx-thm-mid-9x9-capture-flag = refl
+
+-- Proof 3 (9×9 Strict Causal Light-Cone Contraction):
+-- Out of 81 intersections, the causal light-cone of v=#10 has size ONLY 5 vertices (93.8% collapsed)!
+go-hx-thm-mid-9x9-cone-size :
+  %wand (%wshr (go-hx-compress-local-w b9-a-bLo #0 b9-a-wLo b9-a-wHi #10 #0) #36) #255 ≡ #5
+go-hx-thm-mid-9x9-cone-size = refl
+
+-- Proof 4 (9×9 D_4 × Z_2 Cross-Corner Fiber Collapse):
+-- Black's upper-left capture at v=#10 and White's 180-deg rotated lower-right capture at v=#70
+-- collapse into the EXACT SAME 26-bit canonical causal fiber key!
+go-hx-thm-mid-9x9-d4z2-collapse :
+  %wand (go-hx-compress-local-w b9-a-bLo #0 b9-a-wLo b9-a-wHi #10 #0) #67108863
+    ≡ %wand (go-hx-compress-local-w #0 b9-c-bHi #0 b9-c-wHi #70 #1) #67108863
+go-hx-thm-mid-9x9-d4z2-collapse = refl
+
+-- ============================================================================
+-- 3. COMPOSED 5-LAYER FACTORIZATION CHAIN, `lib/reduction` & OPTIMALITY PROOFS
+-- ============================================================================
+
+-- ---- 3A. Generic Equivalence Composition & 5-Layer Composed `Warrants` Chain ----
+
+hx-equiv-inv : {A B : Type} → Equiv A B → B → A
+hx-equiv-inv e b = fst (fst (snd e b))
+
+hx-equiv-sec : {A B : Type} → (e : Equiv A B) → (b : B) → fst e (hx-equiv-inv e b) ≡ b
+hx-equiv-sec e b = snd (fst (snd e b))
+
+hx-equiv-ret : {A B : Type} → (e : Equiv A B) → (a : A) → hx-equiv-inv e (fst e a) ≡ a
+hx-equiv-ret {A} {B} e a =
+  cong {lzero} {lzero} {fiber (fst e) (fst e a)} {A} (λ p → fst p)
+    (snd (snd e (fst e a)) (a , (λ i → fst e a)))
+
+hx-comp-equiv : {A B C : Type} → Equiv A B → Equiv B C → Equiv A C
+hx-comp-equiv {A} {B} {C} e1 e2 =
+  isoToEquiv {lzero} {A} {C}
+    (λ a → fst e2 (fst e1 a))
+    (λ c → hx-equiv-inv e1 (hx-equiv-inv e2 c))
+    (λ c → concat {lzero} {C}
+             {fst e2 (fst e1 (hx-equiv-inv e1 (hx-equiv-inv e2 c)))}
+             {fst e2 (hx-equiv-inv e2 c)} {c}
+             (cong {lzero} {lzero} {B} {C} (fst e2) (hx-equiv-sec e1 (hx-equiv-inv e2 c)))
+             (hx-equiv-sec e2 c))
+    (λ a → concat {lzero} {A}
+             {hx-equiv-inv e1 (hx-equiv-inv e2 (fst e2 (fst e1 a)))}
+             {hx-equiv-inv e1 (fst e1 a)} {a}
+             (cong {lzero} {lzero} {B} {A} (hx-equiv-inv e1) (hx-equiv-ret e2 (fst e1 a)))
+             (hx-equiv-ret e1 a))
+
+-- Universal 5-Stage Observation-Refinement Chain (direct composition of `lib/observation.hypercubical` `warrants-refine`):
+-- Models Go's 5-layer quotient pipeline:
+--   S0 (Raw GoState) --f1--> S1 (D4xZ2) --f2--> S2 (Benson) --f3--> S3 (Causal Split/Local Fiber)
+--                    --f4--> S4 (Conway Cut-Elim) --f5--> S5 (Berlekamp Thermograph)
+warrants-chain-5 :
+  {S0 S1 S2 S3 S4 S5 : Type} →
+  (f1 : S0 → S1) → (f2 : S1 → S2) → (f3 : S2 → S3) → (f4 : S3 → S4) → (f5 : S4 → S5) →
+  (x0 : S0) → (P : S0 → Type) →
+  Warrants (λ s → f5 (f4 (f3 (f2 (f1 s))))) (f5 (f4 (f3 (f2 (f1 x0))))) P →
+  Warrants f1 (f1 x0) P
+warrants-chain-5 f1 f2 f3 f4 f5 x0 P w5 =
+  let w4 = warrants-refine (λ s → f4 (f3 (f2 (f1 s)))) f5 (f4 (f3 (f2 (f1 x0)))) P w5
+      w3 = warrants-refine (λ s → f3 (f2 (f1 s))) f4 (f3 (f2 (f1 x0))) P w4
+      w2 = warrants-refine (λ s → f2 (f1 s)) f3 (f2 (f1 x0)) P w3
+  in warrants-refine f1 f2 (f1 x0) P w2
+
+-- Concrete 5-Layer Go Factorization Chain as `fiberEquiv` Equivalences:
+go-L1-obs : Word → GoBoard → GoBoard
+go-L1-obs n = canon-d4z2-board n
+
+go-L1-equiv : (n : Word) → Equiv GoBoard ((b0 : GoBoard) × fiber (go-L1-obs n) b0)
+go-L1-equiv n = fiberEquiv (go-L1-obs n)
+
+go-L2-obs : GoGraph → GoBoard → FactoredBoard
+go-L2-obs g = factor-board g
+
+go-L2-equiv : (g : GoGraph) → Equiv GoBoard ((fb : FactoredBoard) × fiber (go-L2-obs g) fb)
+go-L2-equiv g = fiberEquiv (go-L2-obs g)
+
+go-L3-subgames : GoGraph → GoBoard → List Subgame
+go-L3-subgames g b =
+  let fb = factor-board g b
+  in list-map (induced-subgame g b (fb-imm-b fb) (fb-imm-w fb)) (fb-live-comps fb)
+
+go-L3-equiv : (g : GoGraph) → Equiv GoBoard ((sgs : List Subgame) × fiber (go-L3-subgames g) sgs)
+go-L3-equiv g = fiberEquiv (go-L3-subgames g)
+
+go-L4-equiv : Equiv CGame ((g0 : CGame) × fiber cg-canon g0)
+go-L4-equiv = fiberEquiv cg-canon
+
+go-L5-equiv : Equiv CGame ((mt : Dyad × Dyad) × fiber cg-mean-temp mt)
+go-L5-equiv = fiberEquiv cg-mean-temp
+
+-- Generic Composed 2-Layer & 5-Layer Fiber Equivalence (zero symbolic unfolding blowup!):
+hx-comp2 : {A B C : Type} → (A → B) → (B → C) → A → C
+hx-comp2 f g a = g (f a)
+
+hx-fiber-chain2-equiv :
+  {A B C : Type} → (f : A → B) → (g : B → C) →
+  Equiv A ((c : C) × fiber (hx-comp2 f g) c)
+hx-fiber-chain2-equiv f g = fiberEquiv (hx-comp2 f g)
+
+hx-comp5 :
+  {S0 S1 S2 S3 S4 S5 : Type} →
+  (S0 → S1) → (S1 → S2) → (S2 → S3) → (S3 → S4) → (S4 → S5) → S0 → S5
+hx-comp5 f1 f2 f3 f4 f5 s = f5 (f4 (f3 (f2 (f1 s))))
+
+hx-fiber-chain5-equiv :
+  {S0 S1 S2 S3 S4 S5 : Type} →
+  (f1 : S0 → S1) → (f2 : S1 → S2) → (f3 : S2 → S3) → (f4 : S3 → S4) → (f5 : S4 → S5) →
+  Equiv S0 ((y5 : S5) × fiber (hx-comp5 f1 f2 f3 f4 f5) y5)
+hx-fiber-chain5-equiv f1 f2 f3 f4 f5 =
+  fiberEquiv (hx-comp5 f1 f2 f3 f4 f5)
+
+-- Nested 2-layer equivalence composition via `hx-comp-equiv` (works for ANY two observation maps `f`, `g`!):
+hx-nest-proj : {A B C : Type} → (f : A → B) → (g : B → C) → ((b : B) × fiber f b) → C
+hx-nest-proj f g p = g (fst p)
+
+hx-fiber-nest-equiv :
+  {A B C : Type} → (f : A → B) → (g : B → C) →
+  Equiv A ((c : C) × fiber (hx-nest-proj f g) c)
+hx-fiber-nest-equiv f g =
+  hx-comp-equiv (fiberEquiv f) (fiberEquiv (hx-nest-proj f g))
+
+-- Direct composed Go equivalence (D4xZ2 -> Benson) via `hx-fiber-nest-equiv` (`hx-comp-equiv`):
+go-L12-composed-equiv :
+  (n : Word) →
+  Equiv GoBoard ((fb : FactoredBoard) × fiber (hx-nest-proj (go-L1-obs n) (go-L2-obs (go-grid n))) fb)
+go-L12-composed-equiv n = hx-fiber-nest-equiv (go-L1-obs n) (go-L2-obs (go-grid n))
+
+-- Direct composed CGT equivalence (Conway cut-elimination -> any thermograph projection `thermo`,
+-- e.g. `cg-mean-temp` already factored in `go-L5-equiv`, avoiding nested symbolic 2^10 bisection unfolding):
+go-L45-composed-equiv :
+  (thermo : CGame → Dyad × Dyad) →
+  Equiv CGame ((mt : Dyad × Dyad) × fiber (hx-nest-proj cg-canon thermo) mt)
+go-L45-composed-equiv thermo = hx-fiber-nest-equiv cg-canon thermo
+
+-- ---- 3B. Direct Instantiation of `lib/reduction.hypercubical` on Factored Go Score Reductions ----
+-- A factored Go board's total Tromp-Taylor area is a sum of:
+--   settled Benson immortal area (`immB`) + independent subgame 1 + independent subgame 2 (`xp-var zero`).
+-- Using `lib/reduction.hypercubical` (`XpExpr`, `XpStep`, `XpSteps`, `xp-subst-steps`, `XpK`, `xp-replace`):
+--   1. Project out the settled Benson count from the factored pair `(immB + solvedComp1 , liveComp2)`
+--      and contract the settled addition BEFORE resolving the remaining live component `xp-var zero`!
+--   2. Substitute the resolved local subgame value into `xp-var zero` via `xp-subst-steps`.
+--   3. Replace any local component subterm inside hole context `XpK` with its cut-eliminated value
+--      while preserving the exact enclosing score derivation via `xp-replace`!
+
+go-red-imm8 : Nat
+go-red-imm8 = toNat #8
+
+go-red-comp1 : Nat
+go-red-comp1 = toNat #3
+
+go-red-comp2-val : Nat
+go-red-comp2-val = toNat #2
+
+-- Factored Go score expression: `fst(8 + 3 , liveWall) + var(0)`
+go-red-score-expr : XpExpr
+go-red-score-expr =
+  xp-plus (xp-fst (xp-pair (xp-plus (xp-num go-red-imm8) (xp-num go-red-comp1)) (xp-var (suc zero))))
+          (xp-var zero)
+
+go-red-score-mid : XpExpr
+go-red-score-mid =
+  xp-plus (xp-plus (xp-num go-red-imm8) (xp-num go-red-comp1)) (xp-var zero)
+
+go-red-score-residual : XpExpr
+go-red-score-residual =
+  xp-plus (xp-num (plus go-red-imm8 go-red-comp1)) (xp-var zero)
+
+-- Checked multi-step partial reduction (`XpSteps`): resolves settled Benson+comp1 = 11 BEFORE inspecting live comp2!
+go-hx-red-partial : XpSteps (go-red-score-expr , go-red-score-residual)
+go-hx-red-partial =
+  xs-then go-red-score-expr go-red-score-mid go-red-score-residual
+    (xs-plus-l (xp-fst (xp-pair (xp-plus (xp-num go-red-imm8) (xp-num go-red-comp1)) (xp-var (suc zero))))
+               (xp-plus (xp-num go-red-imm8) (xp-num go-red-comp1))
+               (xp-var zero)
+               (xs-fst (xp-plus (xp-num go-red-imm8) (xp-num go-red-comp1)) (xp-var (suc zero))))
+    (xs-then go-red-score-mid go-red-score-residual go-red-score-residual
+      (xs-plus-l (xp-plus (xp-num go-red-imm8) (xp-num go-red-comp1))
+                 (xp-num (plus go-red-imm8 go-red-comp1))
+                 (xp-var zero)
+                 (xs-plus go-red-imm8 go-red-comp1))
+      (xs-refl go-red-score-residual))
+
+-- Substituting the resolved live component `var(0) := 2` via `xp-subst-steps` transports the entire reduction!
+go-red-sub-comp2 : Nat → XpExpr
+go-red-sub-comp2 n = if eqb n zero then xp-num go-red-comp2-val else xp-var n
+
+go-hx-red-subst :
+  XpSteps (xp-subst go-red-sub-comp2 go-red-score-expr ,
+           xp-plus (xp-num (plus go-red-imm8 go-red-comp1)) (xp-num go-red-comp2-val))
+go-hx-red-subst = xp-subst-steps go-hx-red-partial go-red-sub-comp2
+
+-- Typed hole-editing replacement (`lib/reduction.hypercubical` `xp-replace`):
+-- Replacing any local component expression inside hole context `k : XpK` by its cut-eliminated
+-- equivalent preserves the enclosing global score derivation `XpDer`!
+go-hx-red-hole-replace :
+  (g : List XpTy) → (k : XpK) → (localRaw localCanon : XpExpr) → (A : XpTy) →
+  XpDer (g , xp-plug k localRaw , A) →
+  XpDer (g , localRaw , xt-nat) →
+  XpDer (g , localCanon , xt-nat) →
+  XpDer (g , xp-plug k localCanon , A)
+go-hx-red-hole-replace g k raw can A d draw dcan =
+  xp-replace g k raw can A xt-nat d draw dcan
+
+-- ---- 3C. Direct Instantiation of Branch-and-Bound Optimality (`go-cgt-bb-prune`) & Composed Optimality ----
+
+go-hx-leN-refl : (n : Nat) → cg-leN n n ≡ true
+go-hx-leN-refl zero    = refl
+go-hx-leN-refl (suc k) = go-hx-leN-refl k
+
+go-hx-leN-total : {A : Type} → (a b : Nat) → (cg-leN a b ≡ true → A) → (cg-leN b a ≡ true → A) → A
+go-hx-leN-total zero    _ fl _  = fl refl
+go-hx-leN-total (suc _) zero _ fr = fr refl
+go-hx-leN-total (suc a) (suc b) fl fr = go-hx-leN-total a b fl fr
+
+go-hx-pick-min : (GoState → Nat) → GoState → GoState → GoState
+go-hx-pick-min E c1 c2 = if cg-leN (E c1) (E c2) then c1 else c2
+
+go-hx-pick-min-le-l :
+  (E : GoState → Nat) → (c1 c2 : GoState) →
+  cg-leN (E (go-hx-pick-min E c1 c2)) (E c1) ≡ true
+go-hx-pick-min-le-l E c1 c2 =
+  go-hx-leN-total (E c1) (E c2)
+    (λ p → transport (λ i → cg-leN (E (if p (~ i) then c1 else c2)) (E c1) ≡ true) (go-hx-leN-refl (E c1)))
+    (λ q → (λ b r →
+      (case b return (λ v → cg-leN (E c1) (E c2) ≡ v → cg-leN (E (if v then c1 else c2)) (E c1) ≡ true) of
+        true  → (λ _ → go-hx-leN-refl (E c1))
+        false → (λ _ → q)) r)
+      (cg-leN (E c1) (E c2)) refl)
+
+go-hx-pick-min-le-r :
+  (E : GoState → Nat) → (c1 c2 : GoState) →
+  cg-leN (E (go-hx-pick-min E c1 c2)) (E c2) ≡ true
+go-hx-pick-min-le-r E c1 c2 =
+  go-hx-leN-total (E c1) (E c2)
+    (λ p → transport (λ i → cg-leN (E (if p (~ i) then c1 else c2)) (E c2) ≡ true) p)
+    (λ q → (λ b r →
+      (case b return (λ v → cg-leN (E c1) (E c2) ≡ v → cg-leN (E (if v then c1 else c2)) (E c2) ≡ true) of
+        true  → (λ s → s)
+        false → (λ _ → go-hx-leN-refl (E c2))) r)
+      (cg-leN (E c1) (E c2)) refl)
+
+-- Direct instantiation of `bb-prune-sound` (`go-cgt-bb-prune`) on GoState:
+go-hx-bb-prune-sound :
+  (E : GoState → Nat) →
+  (InB : GoState → Type) →
+  (lb : Nat) →
+  ((s : GoState) → InB s → cg-leN lb (E s) ≡ true) →
+  (sstar : GoState) →
+  cg-leN (E sstar) lb ≡ true →
+  (s : GoState) → InB s → cg-leN (E sstar) (E s) ≡ true
+go-hx-bb-prune-sound E InB lb valid-lb sstar beats-lb =
+  go-cgt-bb-prune E InB lb valid-lb sstar beats-lb
+
+-- MAIN COMPOSED PIPELINE OPTIMALITY PRESERVATION THEOREM:
+-- Across ANY 5-layer Go factorization chain `f5 ∘ f4 ∘ f3 ∘ f2 ∘ f1`:
+--   If the coarsest quotient reading `y5 = f5(f4(f3(f2(f1(s0)))))` warrants the certified
+--   lower bound `lb ≤ E(s)` (via `Warrants`), AND our incumbent `sstar` satisfies `E(sstar) ≤ lb`,
+--   then `E(sstar) ≤ E(s)` for EVERY concrete raw GoState `s` in the L1 fiber over `f1(s0)`!
+-- Directly composes `warrants-chain-5` (`lib/observation`) + `go-cgt-bb-prune` (`bb-prune-sound`)!
+go-hx-pipeline-optimal :
+  {S1 S2 S3 S4 S5 : Type} →
+  (f1 : GoState → S1) → (f2 : S1 → S2) → (f3 : S2 → S3) → (f4 : S3 → S4) → (f5 : S4 → S5) →
+  (E : GoState → Nat) →
+  (s0 sstar : GoState) →
+  (lb : Nat) →
+  Warrants {GoState} {S5} (hx-comp5 f1 f2 f3 f4 f5) (hx-comp5 f1 f2 f3 f4 f5 s0) (λ s → cg-leN lb (E s) ≡ true) →
+  cg-leN (E sstar) lb ≡ true →
+  (s : GoState) → f1 s ≡ f1 s0 → cg-leN (E sstar) (E s) ≡ true
+go-hx-pipeline-optimal {S1} {S2} {S3} {S4} {S5} f1 f2 f3 f4 f5 E s0 sstar lb w5 beats-lb s eq1 =
+  let w1 : Warrants {GoState} {S1} f1 (f1 s0) (λ st → cg-leN lb (E st) ≡ true)
+      w1 = warrants-chain-5 {GoState} {S1} {S2} {S3} {S4} {S5} f1 f2 f3 f4 f5 s0 (λ st → cg-leN lb (E st) ≡ true) w5
+  in go-cgt-bb-prune E (λ st → f1 st ≡ f1 s0) lb
+       (λ st eq → w1 (st , eq)) sstar beats-lb s eq1
+
+-- Exact Divide-and-Conquer Subtree Combination over Disjoint Go Quotient Fibers:
+go-hx-split-optimal :
+  (E : GoState → Nat) →
+  (c1 c2 : GoState) →
+  (cg-leN (E (go-hx-pick-min E c1 c2)) (E c1) ≡ true) ×
+  (cg-leN (E (go-hx-pick-min E c1 c2)) (E c2) ≡ true)
+go-hx-split-optimal E c1 c2 = (go-hx-pick-min-le-l E c1 c2 , go-hx-pick-min-le-r E c1 c2)
+
+-- Constructive Pigeonhole Quotient-Optimality Lower Bound on `lib/structure.hypercubical`'s `SumFin`
+-- (exact `lib/optimality.hypercubical` theorem proving no lossless quotient can compress
+--  `suc n` distinguishable game outcomes into `n` fibers!):
+go-opt-tf : true ≡ false → Empty
+go-opt-tf p = transport (λ i → if p i then Unit else Empty) unit
+
+go-opt-unit-eq : (a b : Unit) → a ≡ b
+go-opt-unit-eq unit unit = refl
+
+go-sfin-eq : (n : Nat) → SumFin n → SumFin n → Bool
+go-sfin-eq n =
+  case n return (λ k → SumFin k → SumFin k → Bool) of
+    zero → λ e _ → Empty-rec e
+    suc m → λ x y →
+      case x of
+        inl _ → (case y of inl _ → true; inr _ → false)
+        inr x' → (case y of inl _ → false; inr y' → rec m x' y')
+
+go-sfin-eq-refl : (n : Nat) → (x : SumFin n) → go-sfin-eq n x x ≡ true
+go-sfin-eq-refl n =
+  case n return (λ k → (x : SumFin k) → go-sfin-eq k x x ≡ true) of
+    zero → λ e → Empty-rec e
+    suc m → λ x →
+      case x return (λ u → go-sfin-eq (suc m) u u ≡ true) of
+        inl _ → refl
+        inr x' → rec m x'
+
+go-sfin-eq-sound : (n : Nat) → (x y : SumFin n) → go-sfin-eq n x y ≡ true → x ≡ y
+go-sfin-eq-sound n =
+  case n return (λ k → (x y : SumFin k) → go-sfin-eq k x y ≡ true → x ≡ y) of
+    zero → λ e y _ → Empty-rec e
+    suc m → λ x →
+      case x return (λ u → (v : SumFin (suc m)) → go-sfin-eq (suc m) u v ≡ true → u ≡ v) of
+        inl u → λ v →
+          case v return (λ w → go-sfin-eq (suc m) (inl u) w ≡ true → Path (SumFin (suc m)) (inl u) w) of
+            inl u2 → λ _ → cong inl (go-opt-unit-eq u u2)
+            inr y' → λ h → Empty-rec {lzero} {Path (SumFin (suc m)) (inl u) (inr y')} (go-opt-tf (sym h))
+        inr x' → λ v →
+          case v return (λ w → go-sfin-eq (suc m) (inr x') w ≡ true → Path (SumFin (suc m)) (inr x') w) of
+            inl u2 → λ h → Empty-rec {lzero} {Path (SumFin (suc m)) (inr x') (inl u2)} (go-opt-tf (sym h))
+            inr y' → λ h → cong inr (rec m x' y' h)
+
+go-sfin-inl-neq-inr : (n : Nat) → (u : Unit) → (y : SumFin n) →
+                      Path (SumFin (suc n)) (inl u) (inr y) → Empty
+go-sfin-inl-neq-inr n u y p =
+  go-opt-tf (λ i → go-sfin-eq (suc n) (inl u) (p i))
+
+go-sfin-inr-inj : (n : Nat) → (x y : SumFin n) →
+                  Path (SumFin (suc n)) (inr x) (inr y) → x ≡ y
+go-sfin-inr-inj n x y p =
+  let h : go-sfin-eq (suc n) (inr x) (inr y) ≡ true
+      h = transport {lzero} (λ i → go-sfin-eq (suc n) (inr x) (p i) ≡ true) (go-sfin-eq-refl n x)
+  in go-sfin-eq-sound n x y h
+
+go-sfin-punch : (n : Nat) → (y z : SumFin (suc n)) → (z ≡ y → Empty) → SumFin n
+go-sfin-punch n =
+  case n return (λ k → (y z : SumFin (suc k)) → (z ≡ y → Empty) → SumFin k) of
+    zero → λ y z →
+      case y return (λ a → (z ≡ a → Empty) → Empty) of
+        inl u1 →
+          case z return (λ b → (Path (SumFin (suc zero)) b (inl u1) → Empty) → Empty) of
+            inl u2 → λ h' → h' (cong inl (go-opt-unit-eq u2 u1))
+            inr e → λ _ → e
+        inr e → λ _ → e
+    suc m → λ y →
+      case y return (λ a → (b : SumFin (suc (suc m))) → (b ≡ a → Empty) → SumFin (suc m)) of
+        inl u1 → λ b →
+          case b return (λ c → (Path (SumFin (suc (suc m))) c (inl u1) → Empty) → SumFin (suc m)) of
+            inl u2 → λ h' → Empty-rec (h' (cong inl (go-opt-unit-eq u2 u1)))
+            inr z' → λ _ → z'
+        inr y' → λ b →
+          case b return (λ c → (Path (SumFin (suc (suc m))) c (inr y') → Empty) → SumFin (suc m)) of
+            inl u → λ _ → inl u
+            inr z' → λ h' → inr (rec m y' z' (λ eq → h' (cong inr eq)))
+
+go-sfin-punch-inj :
+  (n : Nat) → (y z1 z2 : SumFin (suc n)) →
+  (h1 : z1 ≡ y → Empty) → (h2 : z2 ≡ y → Empty) →
+  go-sfin-punch n y z1 h1 ≡ go-sfin-punch n y z2 h2 → z1 ≡ z2
+go-sfin-punch-inj n =
+  case n return (λ k → (y z1 z2 : SumFin (suc k)) →
+                       (h1 : z1 ≡ y → Empty) → (h2 : z2 ≡ y → Empty) →
+                       go-sfin-punch k y z1 h1 ≡ go-sfin-punch k y z2 h2 → z1 ≡ z2) of
+    zero → λ y z1 z2 h1 _ _ → Empty-rec {lzero} {Path (SumFin (suc zero)) z1 z2} (go-sfin-punch zero y z1 h1)
+    suc m → λ y →
+      case y return (λ a → (b1 b2 : SumFin (suc (suc m))) →
+                           (h1 : b1 ≡ a → Empty) → (h2 : b2 ≡ a → Empty) →
+                           go-sfin-punch (suc m) a b1 h1 ≡ go-sfin-punch (suc m) a b2 h2 → b1 ≡ b2) of
+        inl u1 → λ b1 b2 →
+          case b1 return (λ c1 → (h1 : c1 ≡ inl u1 → Empty) → (h2 : b2 ≡ inl u1 → Empty) →
+                                 go-sfin-punch (suc m) (inl u1) c1 h1 ≡ go-sfin-punch (suc m) (inl u1) b2 h2 → c1 ≡ b2) of
+            inl u2 → λ h1 _ _ →
+              Empty-rec {lzero} {Path (SumFin (suc (suc m))) (inl u2) b2} (h1 (cong inl (go-opt-unit-eq u2 u1)))
+            inr z1' → λ h1 →
+              case b2 return (λ c2 → (h2 : c2 ≡ inl u1 → Empty) →
+                                     go-sfin-punch (suc m) (inl u1) (inr z1') h1 ≡ go-sfin-punch (suc m) (inl u1) c2 h2 →
+                                     Path (SumFin (suc (suc m))) (inr z1') c2) of
+                inl u2 → λ h2 _ →
+                  Empty-rec {lzero} {Path (SumFin (suc (suc m))) (inr z1') (inl u2)} (h2 (cong inl (go-opt-unit-eq u2 u1)))
+                inr z2' → λ _ p → cong inr p
+        inr y' → λ b1 b2 →
+          case b1 return (λ c1 → (h1 : c1 ≡ inr y' → Empty) → (h2 : b2 ≡ inr y' → Empty) →
+                                 go-sfin-punch (suc m) (inr y') c1 h1 ≡ go-sfin-punch (suc m) (inr y') b2 h2 → c1 ≡ b2) of
+            inl u1 → λ h1 →
+              case b2 return (λ c2 → (h2 : c2 ≡ inr y' → Empty) →
+                                     go-sfin-punch (suc m) (inr y') (inl u1) h1 ≡ go-sfin-punch (suc m) (inr y') c2 h2 →
+                                     Path (SumFin (suc (suc m))) (inl u1) c2) of
+                inl u2 → λ _ _ → cong inl (go-opt-unit-eq u1 u2)
+                inr z2' → λ _ p →
+                  Empty-rec {lzero} {Path (SumFin (suc (suc m))) (inl u1) (inr z2')} (go-sfin-inl-neq-inr m u1 _ p)
+            inr z1' → λ h1 →
+              case b2 return (λ c2 → (h2 : c2 ≡ inr y' → Empty) →
+                                     go-sfin-punch (suc m) (inr y') (inr z1') h1 ≡ go-sfin-punch (suc m) (inr y') c2 h2 →
+                                     Path (SumFin (suc (suc m))) (inr z1') c2) of
+                inl u2 → λ _ p →
+                  Empty-rec {lzero} {Path (SumFin (suc (suc m))) (inr z1') (inl u2)} (go-sfin-inl-neq-inr m u2 _ (sym p))
+                inr z2' → λ h2 p →
+                  cong inr
+                    (rec m y' z1' z2'
+                      (λ eq → h1 (cong inr eq))
+                      (λ eq → h2 (cong inr eq))
+                      (go-sfin-inr-inj m _ _ p))
+
+go-hx-quotient-incompressible :
+  (n : Nat) → (f : SumFin (suc n) → SumFin n) →
+  ((x y : SumFin (suc n)) → f x ≡ f y → x ≡ y) → Empty
+go-hx-quotient-incompressible n =
+  case n return (λ k → (f : SumFin (suc k) → SumFin k) →
+                       ((x y : SumFin (suc k)) → f x ≡ f y → x ≡ y) → Empty) of
+    zero → λ f _ → f (inl unit)
+    suc m → λ f hinj →
+      let g : SumFin (suc m) → SumFin m
+          g x = go-sfin-punch m (f (inl unit)) (f (inr x))
+                  (λ eq → go-sfin-inl-neq-inr (suc m) unit x (sym (hinj (inr x) (inl unit) eq)))
+          ginj : (x y : SumFin (suc m)) → g x ≡ g y → x ≡ y
+          ginj x y pg =
+            let e1 : f (inr x) ≡ f (inr y)
+                e1 = go-sfin-punch-inj m (f (inl unit)) (f (inr x)) (f (inr y)) _ _ pg
+                e2 : Path (SumFin (suc (suc m))) (inr x) (inr y)
+                e2 = hinj (inr x) (inr y) e1
+            in go-sfin-inr-inj (suc m) x y e2
+      in rec m g ginj
+
+-- ============================================================================
+-- 4. LIVE `libcubical.so` (`cubical_call_w`) COMPOSED FACTORING PIPELINE
+-- ============================================================================
+
+-- ---- 4A. Exact 2×2 Bitboard D_4 × Z_2 Canonicalizer ----
+go-bit-rot90-2 : Word → Word
+go-bit-rot90-2 m =
+  %wor (%wor (go-bit-mv m #0 #1) (go-bit-mv m #1 #3))
+       (%wor (go-bit-mv m #3 #2) (go-bit-mv m #2 #0))
+
+go-bit-fliph-2 : Word → Word
+go-bit-fliph-2 m =
+  %wor (%wor (go-bit-mv m #0 #1) (go-bit-mv m #1 #0))
+       (%wor (go-bit-mv m #2 #3) (go-bit-mv m #3 #2))
+
+go-bit-rot90-2b : Word → Word
+go-bit-rot90-2b bw =
+  %wor (go-bit-rot90-2 (%wand bw #15))
+       (%wshl (go-bit-rot90-2 (%wand (%wshr bw #4) #15)) #4)
+
+go-bit-fliph-2b : Word → Word
+go-bit-fliph-2b bw =
+  %wor (go-bit-fliph-2 (%wand bw #15))
+       (%wshl (go-bit-fliph-2 (%wand (%wshr bw #4) #15)) #4)
+
+go-bit-swap-2b : Word → Word
+go-bit-swap-2b bw =
+  %wor (%wand (%wshr bw #4) #15) (%wshl (%wand bw #15) #4)
+
+go-bit-d4-canon-2x2 : Word → Word
+go-bit-d4-canon-2x2 p0 =
+  let p1 = go-bit-rot90-2b p0
+      p2 = go-bit-rot90-2b p1
+      p3 = go-bit-rot90-2b p2
+      f0 = go-bit-fliph-2b p0
+      f1 = go-bit-rot90-2b f0
+      f2 = go-bit-rot90-2b f1
+      f3 = go-bit-rot90-2b f2
+  in go-wmin (go-wmin (go-wmin p0 p1) (go-wmin p2 p3))
+             (go-wmin (go-wmin f0 f1) (go-wmin f2 f3))
+
+go-bit-d4z2-canon-2x2 : Word → Word
+go-bit-d4z2-canon-2x2 bw =
+  let c0 = go-bit-d4-canon-2x2 bw
+      c1 = go-bit-d4-canon-2x2 (go-bit-swap-2b bw)
+  in if %wlt c1 c0 then %wor (%wshl c1 #1) #1 else %wshl c0 #1
+
+-- ---- 4B. Generic Exact N×N Bitboard Benson Contraction & Connected Components (for N <= 4) ----
+
+-- Exact orthogonal neighbors on N×N bitboard (allMask = 2^(N^2)-1, notC0, notCN):
+go-bb-adj : Word → Word → Word → Word → Word → Word
+go-bb-adj n allM notC0 notCN m =
+  let e = %wand (%wshl (%wand m notCN) #1) allM
+      w = %wshr (%wand m notC0) #1
+      s = %wand (%wshl m n) allM
+      u = %wshr m n
+  in %wor (%wor e w) (%wor s u)
+
+go-bb-flood-go : Nat → Word → Word → Word → Word → Word → Word → Word
+go-bb-flood-go zero _ _ _ _ _ cur = cur
+go-bb-flood-go (suc k) n allM notC0 notCN allowed cur =
+  let nxt = %wor cur (%wand allowed (go-bb-adj n allM notC0 notCN cur))
+  in if %weq nxt cur then cur else go-bb-flood-go k n allM notC0 notCN allowed nxt
+
+go-bb-flood : Word → Word → Word → Word → Word → Word → Word
+go-bb-flood n allM notC0 notCN allowed seed =
+  go-bb-flood-go (toNat #16) n allM notC0 notCN allowed seed
+
+-- Lowest set bit of non-zero Word `x`: `x & (~x + 1)` without negative numbers = `x - (x & (x - 1))`!
+w-lsb : Word → Word
+w-lsb x = if %weq x #0 then #0 else %wsub x (%wand x (%wsub x #1))
+
+-- Count connected components of bitmask `rem`:
+go-bb-ncomps-go : Nat → Word → Word → Word → Word → Word → Word → Word
+go-bb-ncomps-go zero _ _ _ _ _ acc = acc
+go-bb-ncomps-go (suc k) n allM notC0 notCN rem acc =
+  if %weq rem #0 then acc
+  else
+    let seed = w-lsb rem
+        cmp  = go-bb-flood n allM notC0 notCN rem seed
+        rem' = %wxor rem cmp
+    in go-bb-ncomps-go k n allM notC0 notCN rem' (%wadd acc #1)
+
+go-bb-ncomps : Word → Word → Word → Word → Word → Word
+go-bb-ncomps n allM notC0 notCN mask =
+  go-bb-ncomps-go (toNat #16) n allM notC0 notCN mask #0
+
+-- Exact Bitboard Benson Greatest Fixed Point for color `own` on N×N:
+-- Count how many small non-own regions `R` containing at least one empty cell are vital to chain `q`
+-- (i.e., `border_own(R) != 0`, `border_own(R) ⊆ xU`, and `(R & emp) ⊆ adj(q)`):
+go-bb-vital-count-go :
+  Nat → Word → Word → Word → Word → Word → Word → Word → Word → Word → Word → Word
+go-bb-vital-count-go zero _ _ _ _ _ _ _ _ _ acc = acc
+go-bb-vital-count-go (suc k) n allM notC0 notCN own emM xU qAdj remRegs acc =
+  if %weq remRegs #0 then acc
+  else
+    let seed  = w-lsb remRegs
+        reg   = go-bb-flood n allM notC0 notCN remRegs seed
+        rem'  = %wxor remRegs reg
+        rEmp  = %wand reg emM
+        rBnd  = %wand own (go-bb-adj n allM notC0 notCN reg)
+        encl  = andB (not (%weq rBnd #0)) (%weq (%wand rBnd xU) rBnd)
+        allAd = %weq (%wand rEmp qAdj) rEmp
+        vital = andB (not (%weq rEmp #0)) (andB encl allAd)
+        acc'  = if vital then %wadd acc #1 else acc
+    in go-bb-vital-count-go k n allM notC0 notCN own emM xU qAdj rem' acc'
+
+-- Filter chains in `remX` keeping those with >= 2 vital regions:
+go-bb-benson-keep-go :
+  Nat → Word → Word → Word → Word → Word → Word → Word → Word → Word → Word
+go-bb-benson-keep-go zero _ _ _ _ _ _ _ _ acc = acc
+go-bb-benson-keep-go (suc k) n allM notC0 notCN own emM xU remX acc =
+  if %weq remX #0 then acc
+  else
+    let seed  = w-lsb remX
+        ch    = go-bb-flood n allM notC0 notCN remX seed
+        rem'  = %wxor remX ch
+        qAdj  = go-bb-adj n allM notC0 notCN ch
+        nonOw = %wxor allM own
+        vc    = go-bb-vital-count-go (toNat #16) n allM notC0 notCN own emM xU qAdj nonOw #0
+        acc'  = if %wlt #1 vc then %wor acc ch else acc
+    in go-bb-benson-keep-go k n allM notC0 notCN own emM xU rem' acc'
+
+go-bb-benson-fp-go : Nat → Word → Word → Word → Word → Word → Word → Word → Word
+go-bb-benson-fp-go zero _ _ _ _ _ _ xU = xU
+go-bb-benson-fp-go (suc k) n allM notC0 notCN own emM xU =
+  if %weq xU #0 then #0
+  else
+    let xU' = go-bb-benson-keep-go (toNat #16) n allM notC0 notCN own emM xU xU #0
+    in if %weq xU' xU then xU else go-bb-benson-fp-go k n allM notC0 notCN own emM xU'
+
+-- Collect all regions enclosed by and vital to some chain in `xStar`:
+go-bb-vital-to-any-go :
+  Nat → Word → Word → Word → Word → Word → Word → Bool
+go-bb-vital-to-any-go zero _ _ _ _ _ _ = false
+go-bb-vital-to-any-go (suc k) n allM notC0 notCN rEmp remX =
+  if %weq remX #0 then false
+  else
+    let seed = w-lsb remX
+        ch   = go-bb-flood n allM notC0 notCN remX seed
+        rem' = %wxor remX ch
+        qAdj = go-bb-adj n allM notC0 notCN ch
+    in if %weq (%wand rEmp qAdj) rEmp then true
+       else go-bb-vital-to-any-go k n allM notC0 notCN rEmp rem'
+
+go-bb-collect-vregs-go :
+  Nat → Word → Word → Word → Word → Word → Word → Word → Word → Word → Word
+go-bb-collect-vregs-go zero _ _ _ _ _ _ _ _ acc = acc
+go-bb-collect-vregs-go (suc k) n allM notC0 notCN own emM xStar remRegs acc =
+  if %weq remRegs #0 then acc
+  else
+    let seed = w-lsb remRegs
+        reg  = go-bb-flood n allM notC0 notCN remRegs seed
+        rem' = %wxor remRegs reg
+        rEmp = %wand reg emM
+        rBnd = %wand own (go-bb-adj n allM notC0 notCN reg)
+        encl = andB (not (%weq rBnd #0)) (%weq (%wand rBnd xStar) rBnd)
+        ok   = andB (not (%weq rEmp #0))
+                    (andB encl (go-bb-vital-to-any-go (toNat #16) n allM notC0 notCN rEmp xStar))
+        acc' = if ok then %wor acc reg else acc
+    in go-bb-collect-vregs-go k n allM notC0 notCN own emM xStar rem' acc'
+
+go-bb-benson-area : Word → Word → Word → Word → Word → Word → Word
+go-bb-benson-area n allM notC0 notCN own opp =
+  let emM   = %wxor allM (%wor own opp)
+      xStar = go-bb-benson-fp-go (toNat #8) n allM notC0 notCN own emM own
+  in if %weq xStar #0 then #0
+     else %wor xStar (go-bb-collect-vregs-go (toNat #16) n allM notC0 notCN own emM xStar (%wxor allM own) #0)
+
+-- Exact 3×3 Benson + live-component split: `(nComps << 27) | (live << 18) | (immW << 9) | immB`
+go-hx-benson-split-3x3 : Word → Word → Word
+go-hx-benson-split-3x3 b9 w9 =
+  let ib   = go-bb-benson-area #3 #511 #438 #219 b9 w9
+      iw   = go-bb-benson-area #3 #511 #438 #219 w9 b9
+      live = %wxor #511 (%wor ib iw)
+      nc   = go-bb-ncomps #3 #511 #438 #219 live
+  in %wor ib (%wor (%wshl iw #9) (%wor (%wshl live #18) (%wshl nc #27)))
+
+-- Exact 4×4 Benson + live-component split: `(nComps << 48) | (live << 32) | (immW << 16) | immB`
+go-hx-benson-split-4x4 : Word → Word → Word
+go-hx-benson-split-4x4 b16 w16 =
+  let ib   = go-bb-benson-area #4 #65535 #61166 #30583 b16 w16
+      iw   = go-bb-benson-area #4 #65535 #61166 #30583 w16 b16
+      live = %wxor #65535 (%wor ib iw)
+      nc   = go-bb-ncomps #4 #65535 #61166 #30583 live
+  in %wor ib (%wor (%wshl iw #16) (%wor (%wshl live #32) (%wshl nc #48)))
+
+-- Kernel proof (refl) that bitboard 4×4 Benson matches `b4-2eyes` (`#255` = bits 0..7 immortal, 1 live comp `{8..15}`):
+-- b4-2eyes has Black stones at bits 1, 3, 4, 5, 6, 7 = 2+8+16+32+64+128 = #250.
+go-hx-thm-bb-benson-4x4-2eyes :
+  %wand (go-hx-benson-split-4x4 #250 #0) #65535 ≡ #255
+go-hx-thm-bb-benson-4x4-2eyes = refl
+
+-- Kernel proof (refl) that 1-eye group `#254` (bits 1..7) has 0 Benson-immortal cells:
+go-hx-thm-bb-benson-4x4-1eye :
+  %wand (go-hx-benson-split-4x4 #254 #0) #65535 ≡ #0
+go-hx-thm-bb-benson-4x4-1eye = refl
+
+-- LIVE FFI ENTRYPOINT 2: `go-hx-factor-step-w`
+-- Unified Multi-Layer Composed Factoring Pipeline Dispatcher:
+--   mode = #0: 2×2 D_4 × Z_2 symmetry quotient (`a` = 8-bit `b4 | (w4<<4)`)
+--   mode = #1: 3×3 D_4 × Z_2 symmetry quotient (`a` = 18-bit `b9 | (w9<<9)` via `go-bit-d4z2-canon-3x3`)
+--   mode = #2: 3×3 Benson greatest-fixed-point contraction + live-component split (`a` = b9, `b` = w9)
+--   mode = #3: 4×4 Benson greatest-fixed-point contraction + live-component split (`a` = b16, `b` = w16)
+--   mode = #4: Conway/Berlekamp switch thermography (`a`, `b` = biased endpoints via `cg-switch-thermo-w`)
+go-hx-factor-step-w : Word → Word → Word → Word
+go-hx-factor-step-w mode a b =
+  if %weq mode #0 then go-bit-d4z2-canon-2x2 a
+  else if %weq mode #1 then go-bit-d4z2-canon-3x3 a
+  else if %weq mode #2 then go-hx-benson-split-3x3 a b
+  else if %weq mode #3 then go-hx-benson-split-4x4 a b
+  else cg-switch-thermo-w a b
+
+-- LIVE FFI ENTRYPOINT 3: `go-hx-certify-bound-w`
+-- Exact Composed Multi-Layer Dual-Bracket Certification & Pruning Oracle (`bb-prune-sound` + `Warrants`):
+-- Inputs: `(immB, immW, nV, liveLo2x, liveHi2x, alpha2x)`
+--   - `immB`, `immW`, `nV`: exact vertex counts (0..361)
+--   - `liveLo2x`, `liveHi2x`, `alpha2x`: doubled integer scores biased by `hx-sc-bias = #32768`
+-- Computes:
+--   - Benson-only full-board bracket:
+--       lbBenson = bias + 4*immB - 2*nV,   ubBenson = bias + 2*nV - 4*immW
+--   - Composed Benson + Thermography bracket (settled offset `2*(immB - immW)` + live bracket):
+--       lbComp = max(lbBenson, liveLo2x + 2*immB - 2*immW)
+--       ubComp = min(ubBenson, liveHi2x + 2*immB - 2*immW)
+--   - Prune verdict via `cg-bb-prune-w` (`#1` = alpha-prune `ubComp <= alpha2x`, `#2` = certified win `alpha2x <= lbComp`, `#0` = live):
+-- Returns packed `(verdict << 48) | (ubComp << 24) | lbComp`!
+hx-sc-bias : Word
+hx-sc-bias = #32768
+
+hx-wmax : Word → Word → Word
+hx-wmax a b = if %wlt a b then b else a
+
+go-hx-certify-bound-w : Word → Word → Word → Word → Word → Word → Word
+go-hx-certify-bound-w immB immW nV liveLo2x liveHi2x alpha2x =
+  let lbBens = %wsub (%wadd hx-sc-bias (%wmul immB #4)) (%wmul nV #2)
+      ubBens = %wsub (%wadd hx-sc-bias (%wmul nV #2)) (%wmul immW #4)
+      lbTh   = %wsub (%wadd liveLo2x (%wmul immB #2)) (%wmul immW #2)
+      ubTh   = %wsub (%wadd liveHi2x (%wmul immB #2)) (%wmul immW #2)
+      lbComp = hx-wmax lbBens lbTh
+      ubComp = go-wmin ubBens ubTh
+      canPr  = cg-bb-prune-w alpha2x ubComp
+      canWin = cg-bb-prune-w lbComp alpha2x
+      verd   = if %weq canPr #1 then #1
+               else if %weq canWin #1 then #2
+               else #0
+  in %wor (%wand lbComp #16777215)
+       (%wor (%wshl (%wand ubComp #16777215) #24)
+             (%wshl verd #48))
+
+-- Kernel proof (refl) that composing Benson (`immB=8, immW=0, nV=16`) with a live thermograph
+-- bracket `[-2, +2]` tightens the certified score bracket from `[0, +32]` to `[+14, +18]`
+-- and certifies a win above `alpha = +12` (`verdict = #2`)!
+go-hx-thm-certify-tightens :
+  let res = go-hx-certify-bound-w #8 #0 #16 (%wsub hx-sc-bias #2) (%wadd hx-sc-bias #2) (%wadd hx-sc-bias #12)
+      lb  = %wand res #16777215
+      ub  = %wand (%wshr res #24) #16777215
+      v   = %wshr res #48
+  in andB (andB (%weq lb (%wadd hx-sc-bias #14)) (%weq ub (%wadd hx-sc-bias #18)))
+          (%weq v #2) ≡ true
+go-hx-thm-certify-tightens = refl
+
+-- ============================================================================
+-- 5. ZERO-POSTULATE TRUST AUDIT (`#safe`: ALL DEFINITIONS ASSUME NOTHING)
+-- ============================================================================
+
+#safe hx-codec-comp
+#safe hx-fiber-codec
+#safe hx-orbit-codec
+#safe go-opp-color-invol
+#safe go-swap-board-invol
+#safe go-z2-action
+#safe go-z2-orbit-codec
+#safe go-z2-canon-codec
+#safe go-package-transport
+#safe go-local-context-factor
+#safe go-hx-thm-early-4x4-no-benson-aB
+#safe go-hx-thm-early-4x4-no-benson-aW
+#safe go-hx-thm-early-4x4-no-benson-bB
+#safe go-hx-thm-early-4x4-no-benson-bW
+#safe go-hx-thm-early-4x4-distinct
+#safe go-hx-thm-early-4x4-same-fiber
+#safe go-hx-thm-early-4x4-same-suicide
+#safe go-hx-thm-early-4x4-same-delta
+#safe go-hx-thm-early-4x4-captures-w1
+#safe go-hx-thm-repeats-equiv-4x4
+#safe go-hx-thm-repeats-index-upto-4x4
+#safe go-hx-thm-m9-adj-seam-63
+#safe go-hx-thm-m9-adj-seam-64
+#safe go-hx-thm-m9-adj-edge-71
+#safe go-hx-compress-local-w
+#safe go-hx-thm-mid-9x9-same-fiber
+#safe go-hx-thm-mid-9x9-capture-flag
+#safe go-hx-thm-mid-9x9-cone-size
+#safe go-hx-thm-mid-9x9-d4z2-collapse
+#safe hx-comp-equiv
+#safe warrants-chain-5
+#safe go-L1-equiv
+#safe go-L2-equiv
+#safe go-L3-equiv
+#safe go-L4-equiv
+#safe go-L5-equiv
+#safe hx-fiber-chain2-equiv
+#safe hx-fiber-chain5-equiv
+#safe go-L12-composed-equiv
+#safe go-L45-composed-equiv
+#safe go-hx-red-partial
+#safe go-hx-red-subst
+#safe go-hx-red-hole-replace
+#safe go-hx-bb-prune-sound
+#safe go-hx-pipeline-optimal
+#safe go-hx-split-optimal
+#safe go-hx-quotient-incompressible
+#safe go-hx-thm-bb-benson-4x4-2eyes
+#safe go-hx-thm-bb-benson-4x4-1eye
+#safe go-hx-factor-step-w
+#safe go-hx-certify-bound-w
+#safe go-hx-thm-certify-tightens

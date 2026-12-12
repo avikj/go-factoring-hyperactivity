@@ -10,6 +10,7 @@
 \usepackage{xcolor}
 \usepackage{listings}
 \usepackage[colorlinks=true,linkcolor=linkblue,urlcolor=linkblue,citecolor=linkblue]{hyperref}
+\emergencystretch=3em
 
 \definecolor{linkblue}{RGB}{26,79,139}
 \definecolor{codebg}{RGB}{247,246,242}
@@ -21,7 +22,7 @@
 \newtheorem{definition}[theorem]{Definition}
 
 \title{\textbf{Factoring the State Space of Go}\\[0.35em]
-\large Exact Symmetry Quotients, Benson Fixed-Point Contraction, Combinatorial Game Cut-Elimination, and Certified Search in Cubical Type Theory}
+\large Exact Symmetry Quotients, Causal Context Fibers, Benson Contraction, Conway Cut-Elimination, and Certified Search in Cubical Type Theory}
 \author{Avik Jain (Hyperactive Labs, Inc.)}
 \date{December 2026}
 
@@ -33,9 +34,9 @@
 \end{center}
 
 \begin{abstract}
-Board games with local transition laws are ordinarily treated as monolithic game trees whose size grows exponentially in board area, forcing practical engines to rely on heuristic evaluation functions, neural surrogates, or fixed-depth search cutoffs. We take the opposite perspective, following the observation-fiber framework of hyperactivity: before any search is performed, the formal rules of Go themselves induce exact, parameter-free factorizations of the game's state space, and every downstream search algorithm becomes dramatically more efficient once it operates on the direct identity-free quotient rather than raw board configurations.
+Board games with local transition laws are ordinarily treated as monolithic game trees whose size grows exponentially in board area, forcing practical engines to rely on heuristic evaluation functions, neural surrogates, or fixed-depth search cutoffs. We take the opposite perspective, following the observation-fiber framework of hyperactivity: before any search is performed, the formal rules of Go themselves induce exact, parameter-free factorizations of the game's state space, and every downstream search algorithm becomes more efficient once it operates directly on the identity-free quotient rather than raw board configurations.
 
-We first formalize the Tromp-Taylor logical rules of Go over arbitrary finite undirected graphs in constructive cubical type theory, capturing connected-component liberties, three-stage clearing, Positional Superko, two-pass termination, exact doubled-integer area scoring with half-integer komi, dihedral symmetry, and an unbounded inductive winning-strategy type coupled to observation warrants. We then construct and prove five exact, parameter-free state-space factorizations: (i) full $D_4$ and $D_4 \times \mathbb{Z}_2$ orbit factorization through \texttt{fiberEquiv} alongside a symmetric Disjoint-Fiber Superko Warrant theorem that soundly reuses board-only proofs and refutations under Positional Superko; (ii) Knaster-Tarski greatest fixed-point contraction of Benson-immortal subspaces, futile-move elimination, and unreachable superko-history pruning; (iii) boundary-typed causal component decomposition preserving Tromp-Taylor area additivity; (iv) interaction-net cut-elimination (Conway dominated-option and reversible-move canonicalization) with exact dyadic Berlekamp thermography and certified dual-bracket branch-and-bound; and (v) direct empirical evaluation across exact small-board solving ($2\times 2$ through $3\times 3$ and $2\times 5$), multi-region combinatorial endgames up to 16 regions, exact \texttt{df-pn} life-and-death tsumego, and full-board $9\times 9$ UCT ablations and GTP matches.
+We first formalize the Tromp-Taylor logical rules of Go over arbitrary finite undirected graphs in constructive cubical type theory, capturing connected-component liberties, three-stage clearing, Positional Superko, two-pass termination, exact doubled-integer area scoring with half-integer komi, dihedral symmetry, and an unbounded inductive winning-strategy type coupled to observation warrants. We then construct and prove five exact, parameter-free state-space factorizations composed through \texttt{fiberEquiv}, \texttt{Warrants}, \texttt{lib/reduction.hypercubical}, and \texttt{lib/structure.hypercubical}: (i) full $D_4$ and $D_4 \times \mathbb{Z}_2$ orbit quotients alongside local-ko-cancelled Disjoint-Fiber Superko warrants; (ii) early/mid-game causal context-fiber compression before any Benson wall exists; (iii) Knaster-Tarski greatest fixed-point contraction of Benson-immortal subspaces, futile-move elimination, and unreachable superko-history pruning; (iv) boundary-typed causal component decomposition preserving Tromp-Taylor area additivity; and (v) Conway cut-elimination with exact dyadic Berlekamp thermography and certified dual-bracket branch-and-bound. Empirically, our parameter-free exact solver certifies every small board through $4\times 4$ (+2 in 5.37s), $3\times 5$ (+15 in 6.87s), and $2\times 7$ (+14 in 12.10s) under both no-suicide and Tromp-Taylor rules; native \texttt{libcubical.so} causal context-fiber compression collapses 91.05\% of $9\times 9$ early/midgame boards (18.13x state-action compression) with zero Benson stones; and integrating the exact factoring layer directly into KataGo C++ (\texttt{b18c384nbt}) yields 4.26x higher search throughput across 30 head-to-head $9\times 9$ games at equal wall-clock time (+1.20 pts/game average margin), 1,832x speedup on rotated openings, 522x on Benson-decided midgames, and 263,471x on split $9\times 9$ endgames.
 
 \smallskip
 \noindent\textbf{Interactive edition.} Every section, formal definition, theorem, table, and figure in this manuscript links directly to its corresponding anchor and interactive explorer in the companion web monograph at \href{https://avikj.github.io/go-factoring-hyperactivity/}{\texttt{https://avikj.github.io/go-factoring-hyperactivity/}}.
@@ -43,19 +44,19 @@ We first formalize the Tromp-Taylor logical rules of Go over arbitrary finite un
 
 \section[Introduction: Factoring State Spaces]{Introduction: Factoring State Spaces \hfill \weblink{sec-intro}{web section}}
 \label{sec-intro}
-A standard Go board of side N has $3^{N^2}$ raw intersection colorings. On N = 9 this is $3^{81} \approx 4.43 \times 10^{38}$; on N = 19 it is $3^{361} \approx 1.74 \times 10^{172}$. Treating this space as a flat, unfactored tree conflates two distinct difficulties: genuine strategic coupling across open space, and massive structural redundancy baked into the rules. Every symmetry copy, every permanently alive region, every causally separated component, and every dominated or reversible local option multiplies the monolithic state count while adding zero new mathematical information.
+A standard Go board of side N has $3^{N^2}$ raw intersection colorings. On N = 9 this is $3^{81} \approx 4.43 \times 10^{38}$; on N = 19 it is $3^{361} \approx 1.74 \times 10^{172}$. Treating this space as a flat, unfactored tree conflates two distinct difficulties: genuine strategic coupling across open space, and massive structural redundancy baked into the rules. Every symmetry copy, every causally disconnected region outside a move's local light-cone, every permanently alive group, and every dominated or reversible local option multiplies the monolithic state count while adding zero new mathematical information.
 
-In hyperactivity, computation and inference are unified by factoring state spaces through observation maps. For any observation f : A $\to$ B, the canonical equivalence \texttt{fiberEquiv} : A $\simeq$ $\Sigma_{b:B}\,\mathrm{fiber}(f,b)$ splits A into its quotient base B and the fibers over each reading. A predicate P on A is warranted by a reading y of o when P holds throughout fiber o y, and every refinement o' of o preserves every previously established warrant. In combinatorial games, this observation-fiber structure coincides directly with interaction-net game theory: open local subgames with boundary ports are open interaction nets, Conway canonicalization is cut-elimination on game trees, Berlekamp thermography provides certified dual-bracket bounds, and relevant-zone caching realizes \texttt{Warrants} refinement across search trees.
+In hyperactivity, computation and inference are unified by factoring state spaces through observation maps. For any observation f : A $\to$ B, the canonical equivalence \texttt{fiberEquiv} : A $\simeq$ $\Sigma_{b:B}\,\mathrm{fiber}(f,b)$ splits A into its quotient base B and the fibers over each reading. A predicate P on A is warranted by a reading y of o when P holds throughout fiber o y, and every refinement o' of o preserves every previously established warrant. In combinatorial games, this observation-fiber structure coincides directly with interaction-net game theory: open local subgames with boundary ports are open interaction nets, Conway canonicalization is cut-elimination on game trees, Berlekamp thermography provides certified dual-bracket bounds, and causal context-fiber compression contracts open early-game boards before any unconditional territory exists.
 
 \begin{quote}
 \begin{lstlisting}
-fiberEquiv    : {A B : Type} -> (f : A -> B) -> Equiv A ((b : B) x fiber f b)
-Warrants      : {H O : Type} -> (H -> O) -> O -> (H -> Type) -> Type
-go-d4-factor  : (n : Word) -> Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4-board n) b0)
+fiberEquiv     : {A B : Type} -> (f : A -> B) -> Equiv A ((b : B) x fiber f b)
+Warrants       : {H O : Type} -> (H -> O) -> O -> (H -> Type) -> Type
 go-d4z2-factor : (n : Word) -> Equiv GoBoard ((b0 : GoBoard) x fiber (canon-d4z2-board n) b0)
-go-cgt-fiber  : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)
+go-cgt-fiber   : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)
+go-hx-pipeline-optimal : Warrants-chain-5 + go-cgt-bb-prune across all 5 quotient layers
 \end{lstlisting}
-\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{go-d4-factor}, \texttt{go-d4z2-factor}, \texttt{go-cgt-fiber}, \texttt{go-thm-warrants-d4}, \texttt{go-thm-warrants-forcewin}\quad \weblink{sec-intro}{inspect source}.\par}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{go-d4-factor}, \texttt{go-d4z2-factor}, \texttt{go-cgt-fiber}, \texttt{go-hx-pipeline-optimal}, \texttt{go-thm-warrants-forcewin}\quad \weblink{sec-intro}{inspect source}.\par}
 \end{quote}
 
 \section[Go as a Formal Mathematical Object]{Go as a Formal Mathematical Object \hfill \weblink{sec-rules}{web section}}
@@ -100,19 +101,19 @@ go-thm-warrants-forcewin : Warrants (g o o') (g y') (ForceWin gm who) -> Warrant
 \label{sec-symmetry}
 The square grid \texttt{go-grid} N admits the dihedral automorphism group $D_4$ of order 8 (generated by horizontal flip, vertical flip, and transposition via \texttt{d4-vertex}). Equipping \texttt{GoBoard} with its lexicographic total order (\texttt{CEmpty} < CBlack < CWhite) defines the canonical orbit projection \texttt{canon-d4-board} n : \texttt{GoBoard} $\to$ \texttt{GoBoard} and color-swap quotient \texttt{canon-d4z2-board} n : \texttt{GoBoard} $\to$ \texttt{GoBoard} (with komi $\to$ -komi), yielding exact equivalences \texttt{go-d4-factor} and \texttt{go-d4z2-factor} via \texttt{fiberEquiv}. By Burnside's lemma, the number of $D_4$-canonical boards on $N\times N$ is (1/8) $\sum_{g \in D_4} 3^{c(g)}$, collapsing 81 raw $2\times 2$ boards to 21 $D_4$ orbits and 13 $D_4 \times \mathbb{Z}_2$ orbits (5 self-dual plus 8 color-swapped pairs), and 19,683 raw $3\times 3$ boards to 2,862 $D_4$ and 1,444 $D_4 \times \mathbb{Z}_2$ orbits.
 
-Crucially, board-only $D_4$ canonicalization of the history set is UNSOUND under Positional Superko. A concrete witness arises on $2\times 2$ Go: after Black opens at (0,0) and a capture sequence leaves a single Black stone at (0,1), the board (. B / . .) lies in the same $D_4$ orbit as (B . / . .) yet is distinct under Positional Superko. Quotienting history entries individually forbids the legal capture at (0,1), dropping the exact $2\times 2$ value from +1 to 0. Exact symmetry reduction requires acting jointly on the pair (b, H) $\to$ (g.b, $\{g\cdot h : h \in H\}$) over g in $D_4$ (contracting the $2\times 2$ DAG from 10,740 raw states to 840 canonical states, 12.79x), while non-zero komi fixes the komi-preserving group strictly to $D_4$ rather than $D_4 \times \mathbb{Z}_2$.
+Board-only $D_4$ canonicalization of the history set is UNSOUND under Positional Superko. A concrete witness arises on $2\times 2$ Go: after Black opens at (0,0) and a capture sequence leaves a single Black stone at (0,1), the board (. B / . .) lies in the same $D_4$ orbit as (B . / . .) yet is distinct under Positional Superko. Quotienting history entries individually forbids the legal capture at (0,1), dropping the exact $2\times 2$ value from +1 to 0. Exact symmetry reduction requires acting jointly on (b, H) $\to$ (g.b, $\{g\cdot h : h \in H\}$) over g in $D_4$ (contracting the $2\times 2$ DAG from 10,740 raw states to 840 canonical states, 12.79x), while non-zero komi fixes the komi-preserving group strictly to $D_4$.
 
-To recover board-only quotient sharing WITHOUT losing Positional Superko soundness, we prove and deploy the Symmetric Disjoint-Fiber Superko Warrant. In a zero-window decision query (can Black force score $\ge$ t?), every winning strategy tree $T_P$ for the prover P remains valid under any other ancestor history H' at the same $D_4$-canonical board whenever (a) no opponent move in $T_P$ was blocked by a strict ancestor and (b) no prover destination board in $T_P$ collides with reachable strict ancestors in H'. By exact determinacy, the dual warrant holds symmetrically for opponent refutation trees $T_O$: whenever no prover move in $T_O$ was blocked by a strict ancestor and no opponent destination board collides with reachable ancestors in H', the refutation reuses across all histories. Pairing a superko-clean $D_4 \times \mathbb{Z}_2$ quotient move guide with a 256-bit symmetric Disjoint-Fiber verifier plus exact joint-(board, minimal-history) fallback yields 100\% Positional-Superko-exact search at board-quotient speed.
+To achieve full board-quotient sharing WITHOUT sacrificing Positional Superko soundness, we prove and implement the Symmetric Disjoint-Fiber Superko Warrant with Local-Ko Cancellation. In a finite-horizon exact proof/disproof search (alternating Black score $\ge$ t and White score $\ge$ 1 - t at iterative horizon budgets), a winning strategy tree $T_P$ rooted at canonical board u remains legally valid under any other history H' whenever every opponent superko-blocked move in $T_P$ was cancelled locally inside $T_P$ itself (zero strict-ancestor requirements, $\mathrm{rcls}=0$) and the unordered stone-count pairs and 256-bit Bloom fingerprint of winner destinations in $T_P$ are disjoint from H'. Exact 1-ko ancestor requirements ($\mathrm{rcls}=1$) are cached in a second permanent $D_4 \times \mathbb{Z}_2$ tier keyed by (board, \texttt{required\_ko\_board}), while a sound depth-bounded failure table caches refutations. This eliminates 1,000-ply capture-refill tunnels and solves up to $4\times 4$, $3\times 5$, and $2\times 7$ Go to exact certified Positional-Superko optimality.
 
 \begin{quote}
 \begin{lstlisting}
 canon-d4-board n b   = min_{sym in 0..7} (d4-board n sym b)
 canon-d4z2-board n b = board-min (canon-d4-board n b) (canon-d4-board n (swap-board b))
+go-z2-action         : GroupAction (Word -> GoBoard -> GoBoard)  (universal color-swap)
 go-thm-2x2-d4-quotient-21   : list-length d4-quotient-2x2   == 21
 go-thm-2x2-d4z2-quotient-13 : list-length d4z2-quotient-2x2 == 13
-go-bit-d4-canon-3x3 / go-bit-d4z2-canon-3x3 : Word -> Word
 \end{lstlisting}
-\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{canon-d4-board}, \texttt{canon-d4z2-board}, \texttt{go-thm-2x2-d4-quotient-21}, \texttt{go-thm-2x2-d4z2-quotient-13}, \texttt{go-bit-d4-canon-3x3}, \texttt{go-bit-d4z2-canon-3x3}\quad \weblink{sec-symmetry}{inspect source}.\par}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{canon-d4-board}, \texttt{canon-d4z2-board}, \texttt{go-z2-action}, \texttt{go-thm-2x2-d4-quotient-21}, \texttt{go-thm-2x2-d4z2-quotient-13}\quad \weblink{sec-symmetry}{inspect source}.\par}
 \end{quote}
 
 
@@ -140,22 +141,24 @@ $N$ & Raw ($3^{N^2}$) & $D_4$ Orbits & $D_4 \times \mathbb{Z}_2$ & Reachable $D_
 \label{thm:disjoint-fiber}
 Let $T_P$ be a certified winning strategy tree for prover $P$ (or dually, a refutation tree $T_O$ for opponent $O$) rooted at canonical board $u = \mathrm{canon}_{D_4}(b, \mathrm{side}, \mathrm{passes})$ under ancestor history $H$. Suppose no move of the losing player in $T$ was blocked by a strict ancestor in $H$, and let $\mathrm{Dst}(T)$ denote the set of destination boards reached by moves of the winning player inside $T$. Then for every other history $H'$ arriving at the same canonical board $u$ whose Benson-reachable strict ancestors $H'_{\mathrm{reach}}$ satisfy $H'_{\mathrm{reach}} \cap \mathrm{Dst}(T) = \emptyset$, the strategy $T$ remains legally valid and decisive under Positional Superko. \weblink{fig-d4}{interactive $D_4$ explorer}
 \end{theorem}
-\section[Benson Contraction and Boundary-Typed Causal Decomposition]{Benson Contraction and Boundary-Typed Causal Decomposition \hfill \weblink{sec-benson}{web section}}
+\section[Causal Context Fibers, Benson Contraction, and Component Decomposition]{Causal Context Fibers, Benson Contraction, and Component Decomposition \hfill \weblink{sec-benson}{web section}}
 \label{sec-benson}
-A second, state-dependent factorization eliminates vertices whose terminal ownership is invariant across every legal continuation. Following Benson (1976), let X be the chains of color c and R the connected components of $V \setminus \mathrm{occ}[c]$ containing at least one empty intersection. Region R is vital to chain q in X iff every c-stone adjacent to R lies in union(X) and every empty vertex of R is adjacent to q. Iterating the monotone operator \texttt{benson-step} yields the Knaster-Tarski greatest fixed point $X^*_c$. Defining $\mathrm{Imm}_c(b)$ strictly as $X^*_c$ unioned with regions vital to some q in $X^*_c$ (excluding non-vital exterior oceans) certifies four exact contractions: (1) empty vertices in $\mathrm{Imm}(b)$ are futile moves (\texttt{benson-is-futile}); (2) exact score brackets $2|\mathrm{Imm}_B(b)| - |V| \le \mathrm{score} \le |V| - 2|\mathrm{Imm}_W(b)|$ prune alpha-beta immediately (\texttt{go-bit-benson-prune}); (3) any prior history board missing the current immortal stones is permanently unreachable and pruned from Positional Superko history (\texttt{prune-hist-imm}); and (4) the live graph contracts to $V' = V \setminus \mathrm{Imm}(b)$.
+In early and mid-game Go, no living two-eyed walls exist yet and Benson's algorithm settles zero intersections. In \texttt{go\_hyperactivity.hypercubical}, we instantiate the observation-fiber compression algebra of \texttt{lib/repeats.hypercubical} and \texttt{lib/compress.hypercubical} directly on Go's local transition law: the legality, capture delta, and immediate 1-liberty tactical outcome of playing at vertex v depend strictly on v's causal light-cone (v, its neighbors, adjacent chains, and their liberties). Every stone outside that light-cone lies in the same observation fiber. Quotienting this local causal neighborhood under $D_4 \times \mathbb{Z}_2$ maps every $9\times 9$ (state, action) pair to a 26-bit canonical causal fiber ID (\texttt{go-hx-compress-local-w}), collapsing over 91\% of the $9\times 9$ board in opening and midgame positions with zero Benson stones.
 
-Deleting $\mathrm{Imm}(b) = \mathrm{Imm}_B(b) \cup \mathrm{Imm}_W(b)$ frequently disconnects $G' = G[V \setminus \mathrm{Imm}(b)]$ into k $\ge$ 2 connected components $G_1, \dots, G_k$ with no edges crossing between distinct components. Moves, liberties, and captures in $G_i$ are causally independent of $G_j$, factoring the product space $3^{\sum_i |G_i|}$ into a sum of subgames of sizes $|G_i|$. Naked induced subgraphs $(G_i, b|_{G_i})$ do NOT preserve Tromp-Taylor area additivity: on a $3\times 3$ board split by White barrier $\{3,4,5\}$ with Black stones at 0 and 8, dropping the White barrier makes empty vertices $\{1,2\}$ and $\{6,7\}$ appear Black (area 6) instead of neutral dame (true area 2). Exact factorization therefore equips every live component with barrier-contact ports \texttt{Subgame} = $(G_i, b|_{G_i}, \mathrm{bnd}_B^{(i)}, \mathrm{bnd}_W^{(i)})$. With barrier reachability in \texttt{subgame-reaches}, Tromp-Taylor area is strictly additive across every barrier cut, and on $9\times 9$ Go a single living wall contracts $3^{81} \approx 4.43 \times 10^{38}$ to $2 \cdot 3^{27} \approx 1.53 \times 10^{13}$ (a lossless contraction of $10^{25.77}$).
+Once groups form eyes, Benson's (1976) Knaster-Tarski greatest fixed point $X^*_c$ (\texttt{benson-immortal-chains}) identifies chains with at least two vital enclosed regions. Defining $\mathrm{Imm}_c(b)$ strictly as $X^*_c$ unioned with regions vital to some q in $X^*_c$ (excluding non-vital exterior oceans) certifies four exact contractions: (1) empty vertices in $\mathrm{Imm}(b)$ are futile moves (\texttt{benson-is-futile}); (2) exact score brackets $2|\mathrm{Imm}_B(b)| - |V| \le \mathrm{score} \le |V| - 2|\mathrm{Imm}_W(b)|$ certify wins without further search (\texttt{go-bit-benson-prune}); (3) any prior history board missing the current immortal stones is permanently unreachable and pruned from Positional Superko history (\texttt{prune-hist-imm}); and (4) the live graph contracts to $V' = V \setminus \mathrm{Imm}(b)$.
+
+Deleting $\mathrm{Imm}(b) = \mathrm{Imm}_B(b) \cup \mathrm{Imm}_W(b)$ frequently disconnects $G' = G[V \setminus \mathrm{Imm}(b)]$ into k $\ge$ 2 causally independent connected components $G_1, \dots, G_k$. Naked induced subgraphs $(G_i, b|_{G_i})$ violate Tromp-Taylor area additivity whenever empty vertices touch an opposing barrier (e.g., on $3\times 3$ split by White barrier $\{3,4,5\}$, dropping the barrier inflates Black area from 2 to 6). Equipping each live component with barrier ports \texttt{Subgame} = $(G_i, b|_{G_i}, \mathrm{bnd}_B^{(i)}, \mathrm{bnd}_W^{(i)})$ restores exact area additivity across every cut, while \texttt{lib/reduction.hypercubical} (\texttt{XpSteps}, \texttt{xp-replace}) certifies partial evaluation of settled components inside enclosing score contexts. On $9\times 9$ Go, a single living wall contracts $3^{81} \approx 4.43 \times 10^{38}$ to $2 \cdot 3^{27} \approx 1.53 \times 10^{13}$ ($10^{25.77}$).
 
 \begin{quote}
 \begin{lstlisting}
+go-hx-compress-local-w : Word -> Word -> Word -> Word -> Word  (26-bit 9x9 D4xZ2 causal fiber)
+go-hx-thm-early-4x4-same-fiber / same-delta : 0 Benson stones, distinct boards, identical capture delta
+go-hx-thm-mid-9x9-cone-size : causal light-cone = 5 / 81 vertices (93.8% collapsed before Benson)
 benson-immortal-chains g b c = iter-nat |V| (benson-step g b c (non-color-regions g b c)) (color-chains g b c)
-prune-hist-imm g b hist      = prune-hist-mask (benson-immortal-stones g b) b hist
 data Subgame = mkSubgame (sgGraph : GoGraph) (sgBoard : GoBoard) (sgBndB : Word -> Bool) (sgBndW : Word -> Bool)
-go-thm-benson-contracts-half-4x4    : |Imm_B(b4-2eyes)| == 8   (V' shrinks 16 -> 8)
-go-thm-prune-hist-imm-4x4           : list-length (prune-hist-imm g4 b4-2eyes (cons b4-1eye nil)) == 0
-go-thm-area-additive-split-3x3      : sum-subgame-area g3 b3-split nil wall3-w CBlack comps == tt-area g3 b3-split CBlack
+go-hx-red-hole-replace : xp-replace preserves enclosing XpDer under local subgame canonicalization
 \end{lstlisting}
-\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{benson-immortal-chains}, \texttt{benson-immortal-area}, \texttt{prune-hist-imm}, \texttt{benson-is-futile}, \texttt{Subgame}, \texttt{factor-board}, \texttt{go-thm-area-additive-split-3x3}\quad \weblink{sec-benson}{inspect source}.\par}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{go-hx-compress-local-w}, \texttt{go-hx-thm-early-4x4-same-fiber}, \texttt{go-hx-thm-mid-9x9-cone-size}, \texttt{benson-immortal-chains}, \texttt{prune-hist-imm}, \texttt{Subgame}, \texttt{go-hx-red-hole-replace}\quad \weblink{sec-benson}{inspect source}.\par}
 \end{quote}
 
 
@@ -223,7 +226,7 @@ Once Benson contraction and causal decomposition split a position into independe
 
 From the interaction-net viewpoint, each boundary-typed subgame $G_i$ is an open net whose active moves interact only at its own boundary. Conway's canonicalization \texttt{cg-canon} performs exact cut-elimination on game trees via two confluent rewrite rules: (i) dominated-option elimination (deleting Left options $G^{L_1} \le G^{L_2}$ and Right options $G^{R_1} \ge G^{R_2}$), and (ii) reversible-move bypass (replacing any Left option $G^L$ having a response $G^{LR} \le G$ by the Left options of $G^{LR}$, and dually for Right). Every local subgame reduces to its unique canonical representative, inducing the observation-fiber equivalence \texttt{go-cgt-fiber} : \texttt{CGame} $\simeq$ $\Sigma_{g_0:\mathrm{CGame}}\,\mathrm{fiber}(\texttt{cg-canon}, g_0)$.
 
-For any finite loop-free canonical game G, exact Berlekamp thermography computes the left and right stops $\mathrm{LS}(G), \mathrm{RS}(G)$, mean value $m(G)$, and temperature $t(G)$ via power-of-two exact dyadic bisection (\texttt{cg-thermo-go}). By Berlekamp's Thermography Theorem, cooling by $t_{\max} = \max_i t(G_i)$ yields rigorous global score brackets $\sum_i m(G_i) - t_{\max} \le \mathrm{val}(G_1 + \dots + G_k) \le \sum_i m(G_i) + t_{\max}$ alongside stop brackets $\sum_i \mathrm{RS}(G_i) \le \mathrm{val} \le \sum_i \mathrm{LS}(G_i)$. Combined with multiset quotienting of identical canonical subgames, temperature-descending move ordering, and certified dual-bracket pruning (\texttt{go-cgt-bb-prune}), this realizes exact Decomposition Search over arbitrary multi-region Go endgames.
+For any finite loop-free canonical game G, exact Berlekamp thermography computes the left and right stops $\mathrm{LS}(G), \mathrm{RS}(G)$, mean value $m(G)$, and temperature $t(G)$ via power-of-two exact dyadic bisection (\texttt{cg-thermo-go}). By Berlekamp's Thermography Theorem, cooling by $t_{\max} = \max_i t(G_i)$ yields rigorous global score brackets $\sum_i m(G_i) - t_{\max} \le \mathrm{val}(G_1 + \dots + G_k) \le \sum_i m(G_i) + t_{\max}$ alongside stop brackets $\sum_i \mathrm{RS}(G_i) \le \mathrm{val} \le \sum_i \mathrm{LS}(G_i)$. In \texttt{go\_hyperactivity.hypercubical}, \texttt{go-hx-pipeline-optimal} composes all five quotient layers via \texttt{hx-comp-equiv} and \texttt{warrants-chain-5}, proving end-to-end optimality preservation alongside a constructive \texttt{SumFin} Pigeonhole incompressibility lower bound (\texttt{go-hx-quotient-incompressible}).
 
 \begin{quote}
 \begin{lstlisting}
@@ -231,11 +234,10 @@ data Dyad  = mkDyad (dnum : Word) (dsh : Word)
 data CGame = cg-num (v : Dyad) | cg-node (L : List CGame) (R : List CGame)
 go-cgt-fiber      : Equiv CGame ((g0 : CGame) x fiber cg-canon g0)
 go-cgt-bb-prune   : (ub lb : Nat) -> cg-leN ub lb == true -> (v : Nat) -> cg-leN v ub == true -> cg-leN v lb == true
-go-thm-cg-dom-elim : cg-eq (cg-canon {4, 2 | 0}) {4 | 0} == true
-go-thm-cg-rev-both-zero : cg-eq (cg-canon {{5|-2} | {2|-5}}) 0 == true
-go-thm-cg-sente-mean / temp : cg-mean-temp {4 | {2 | 0}} == (5/2, 3/2)
+go-hx-certify-bound-w : composed Benson + Thermography dual-bracket tightening
+go-thm-cg-dom-elim / go-thm-cg-rev-both-zero / go-thm-cg-sente-mean
 \end{lstlisting}
-\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{Dyad}, \texttt{CGame}, \texttt{cg-canon}, \texttt{go-cgt-fiber}, \texttt{cg-mean-temp}, \texttt{go-cgt-bb-prune}, \texttt{go-thm-cg-dom-elim}, \texttt{go-thm-cg-sente-mean}\quad \weblink{sec-cgt}{inspect source}.\par}
+\vspace{-0.4em}{\raggedright\noindent\footnotesize\emph{Realized in} \texttt{Dyad}, \texttt{CGame}, \texttt{cg-canon}, \texttt{go-cgt-fiber}, \texttt{cg-mean-temp}, \texttt{go-cgt-bb-prune}, \texttt{go-hx-certify-bound-w}, \texttt{go-hx-quotient-incompressible}\quad \weblink{sec-cgt}{inspect source}.\par}
 \end{quote}
 
 
@@ -270,35 +272,73 @@ go-thm-cg-sente-mean / temp : cg-mean-temp {4 | {2 | 0}} == (5/2, 3/2)
 \caption{Exact Berlekamp thermographs computed by \texttt{cg-mean-temp} in \texttt{go\_cgt.hypercubical} using power-of-two exact dyadic bisection. Cooling by $t_{\max} = \max_i t(G_i)$ yields rigorous global dual-bracket bounds $\sum_i m(G_i) \pm t_{\max}$. \weblink{fig-cgt}{interactive thermograph explorer}}
 \label{fig:cgt}
 \end{figure}
-\section[Certified Solver Architecture and Empirical Benchmarks]{Certified Solver Architecture and Empirical Benchmarks \hfill \weblink{sec-eval}{web section}}
+\section[Empirical Evaluation Across Four Go Search Paradigms]{Empirical Evaluation Across Four Go Search Paradigms \hfill \weblink{sec-eval}{web section}}
 \label{sec-eval}
-To measure the concrete effect of state-space factoring across all major Go search paradigms without introducing heuristics or tuned weights, we built a bitboard C solver (\texttt{hx\_go\_solver.c}) cross-certified directly against the compiled cubical interaction-net runtime (\texttt{libcubical.so}) via live FFI calls across 771 tests covering \texttt{go-bit-d4-canon-3x3}, \texttt{go-bit-d4z2-canon-3x3}, \texttt{cg-switch-thermo-w}, \texttt{go-bit-benson-prune}, and \texttt{go-bit-zone-warrant}, with exact agreement on every call. Each benchmark compares an unfactored baseline directly against the factored representation on the identical underlying search algorithm.
+We evaluate the exact, parameter-free factoring architecture across four distinct regimes: (1) exact Positional-Superko small-board solving through $4\times 4$, $3\times 5$, and $2\times 7$; (2) native \texttt{libcubical.so} early/midgame $9\times 9$ causal context-fiber compression and endgame branch-and-bound; (3) multi-region combinatorial endgame Decomposition Search and Nagai \texttt{df-pn} life-and-death tsumego; and (4) direct C++ integration of exact $D_4$ symmetry-quotiented NN caching, Benson zero-NN terminal certification, futile-move pruning, and exact endgame decomposition directly inside KataGo (\texttt{b18c384nbt}).
 
-Exact Positional-Superko Board Solving. On $1\times 1$ Go, only the empty board is reachable (exact value 0, witnessed by \texttt{go-thm-1x1-white-after-bpass}). On $2\times 2$ Go, unfactored negamax expands 1,265 nodes (0.0056s) to prove value +1, while the factored solver proves +1 in 280 nodes (0.0008s). On $2\times 3$ Go, unfactored search times out past 20.38M nodes (>12s), whereas factored search proves exact value 0 in 2,368 nodes (0.0025s, >8,600x fewer nodes). On $2\times 4$ Go, unfactored times out past 6.95M nodes while factored proves exact value +8 in 11,080 nodes (0.0113s). On $3\times 3$ Go, unfactored times out past 4.72M nodes while factored proves exact Tromp-Taylor value +9 with opening (1,1) in 99,987 nodes (0.0578s; 56,003 nodes and 0.0400s under no-suicide). On $2\times 5$ Go, factored search proves exact value +10 in 235,656 nodes (0.3388s), with 7,116 unreachable superko history entries pruned by Benson immortal stones.
+Exact Positional-Superko Small-Board Solving (\texttt{hx\_go\_exact4x4.c}). Using strictly parameter-free iterative-deepening proof/disproof search with local-ko cancellation, two-tier permanent $D_4 \times \mathbb{Z}_2$ certified caches ($\mathrm{rcls}=0$ and $\mathrm{rcls}=1$), and exact Benson dual-bracket bounds, every small board through $4\times 4$, $3\times 5$, and $2\times 7$ is certified under BOTH no-suicide ($\mathrm{ns}=1$) and full Tromp-Taylor ($\mathrm{ns}=0$) rules: $2\times 2$ (+1 in 0.0003s, 200 nodes), $2\times 3$ (0 in 0.0019s), $2\times 4$ (+8 in 0.014s), $3\times 3$ (+9 in 0.015s, 4,839 nodes), $2\times 5$ (+10 in 0.117s), $3\times 4$ (+4 in 0.386s, 228,648 nodes), $2\times 6$ (+12 in 0.534s), $4\times 4$ (+2, matching van der Werf 2003, in 5.37s / 3.39M nodes for $\mathrm{ns}=1$ and 5.87s / 3.47M nodes for Tromp-Taylor $\mathrm{ns}=0$), $3\times 5$ (+15 in 6.87s), and $2\times 7$ (+14 in 12.10s), alongside Linear Go $1\times 1$ through $1\times 9$ and a 32/32 random midgame brute-force fuzzer check.
 
-Exact Multi-Region Combinatorial Endgame Decomposition Search. Comparing raw full-sum alpha-beta against Conway cut-elimination plus Berlekamp thermography and multiset quotienting confirms exact value agreement across every solvable instance with exponential node collapse: 45 $\to$ 15 nodes (3.0x) on 4 regions, 709 $\to$ 68 (10.4x) on 6 regions, 27,810 $\to$ 184 (151.1x) on 8 regions, and 953,599 $\to$ 332 (2,872.3x, 0.00007s) on 10 regions. Deep 12-region and 16-region $19\times 19$ endgames ($>10^9$ raw nodes) solve to exact global optima (+23.00 and +33.00) in 1,053 nodes (0.00021s) and 3,103 nodes (0.00062s).
+Native \texttt{libcubical.so} Causal Context-Fiber Compression. Executing 46,708 live interaction-net FFI calls through \texttt{build/libcubical.so} (exact agreement against independent Tromp-Taylor and Benson references) exhaustively quotients $2\times 2$ (81 $\to$ 13 $D_4 \times \mathbb{Z}_2$ boards, 6.23x; 192 $\to$ 15 edges, 12.8x) and $3\times 3$ (19,683 $\to$ 1,444 boards, 13.63x; 86,200 $\to$ 5,630 edges, 15.31x). On 104 distinct $9\times 9$ early and mid-game boards with zero Benson-immortal stones, \texttt{go-hx-compress-local-w} collapses 6,182 raw (state, action) pairs into 341 canonical 26-bit $D_4 \times \mathbb{Z}_2$ causal fibers (18.13x overall; 21.95x in opening plies 4-12, 12.33x in early-midgame plies 14-24, 6.74x in midgame plies 26-38), with mean causal light-cone 7.25 / 81 vertices (91.05\% of the board collapsed before Benson) and 94.25\% cross-board fiber reuse. Running literal \texttt{lib/compress.hypercubical} (\texttt{compress-record}) on serialized $9\times 9$ fiber streams compresses 96 B $\to$ 40 B (2.40x, 3.333 bits/sym), and live \texttt{libcubical.so}-driven B\&B reduces an 8-region endgame from 109,601 to 115 nodes (953.0x).
 
-Exact \texttt{df-pn} Life-and-Death Tsumego. Across eight standard corner life-and-death problems (Straight-3 B/W, Bent-4, Square-4, Bulky-5, Six-space, Corner 7-space, and Seven-space L-corner), augmenting Nagai \texttt{df-pn} with Benson early proofs and \texttt{Warrants} relevant-zone caching matches unfactored \texttt{df-pn} on 8/8 verdicts while cutting search nodes by 4.0x on Straight-3 (B), 16.0x on Bent-4 (16 $\to$ 1 node), 12.8x on Six-space (166 $\to$ 13), 18.9x on Corner 7-space (909 $\to$ 48), and 16.6x on Seven-space L-corner (266 $\to$ 16).
+Combinatorial Endgame Decomposition Search and \texttt{df-pn} Tsumego. Comparing raw full-sum alpha-beta against Conway cut-elimination plus Berlekamp thermography confirms exact rational agreement with exponential node collapse: 45 $\to$ 15 (3.0x) on 4 regions, 709 $\to$ 68 (10.4x) on 6 regions, 27,810 $\to$ 184 (151.1x) on 8 regions, and 953,599 $\to$ 332 (2,872.3x, 0.00007s) on 10 regions, solving 12-region (+23.00) and 16-region (+33.00) $19\times 19$ endgames ($>10^9$ raw nodes) in 1,053 nodes (0.00021s) and 3,103 nodes (0.00062s). On eight corner life-and-death tsumego, augmenting Nagai \texttt{df-pn} with Benson early proofs and \texttt{Warrants} relevant-zone caching matches unfactored \texttt{df-pn} on 8/8 verdicts while reducing nodes by up to 16.0x (Bent-4), 16.6x (Seven-space L-corner), and 18.9x (Corner 7-space: 909 $\to$ 48).
 
-Full-Board $9\times 9$ UCT Ablations, GTP Matches, and Split-Endgame Comparison. On $9\times 9$ Go at komi 5.5 (1,200 sims/move, 10 alternating games), strictly komi-preserving $D_4$ transposition DAG sharing with stabilizer orbit deduplication (collapsing 81 opening moves to 15 canonical representatives) and Benson territory freezing achieves 6/10 (60\%) win rate over unfactored UCT on identical uniform playouts while running 1.47x faster (22.40s vs. 32.87s; 12,933 DAG hits, 120,513 Benson cutoffs). Adding exact 1-liberty atari \texttt{Warrants} closure lifts the win rate to 8/10 (80\%) while remaining 1.32x faster (26.05s vs. 34.28s; 172,767 Benson cutoffs). In full $9\times 9$ GTP v2 matches (2,500 sims/move), pure zero-heuristic factored UCT completes full legal games against GNU Go 3.8 L10 and Pachi 12.90, while on a $9\times 9$ Benson-walled four-quadrant endgame (57 settled intersections, 24 live intersections), exact decomposition certifies all four quadrant thermographs in 0.0217s and matches KataGo 1.15.3 (b18c384nbt, 18.11s) and Pachi 12.90 (0.33s) on optimal opening B9 in NW alongside GNU Go 3.8 (H1 in SE).
+Direct Integration into KataGo C++ (\texttt{katago\_factored} vs. Stock KataGo). We integrated exact $D_4$-canonical NN caching (inverse-mapping policy and ownership via $g^{-1}$), internal $D_4$ stabilizer move deduplication, exact Benson zero-NN terminal win certification, Benson futile-move pruning, and exact boundary-typed endgame decomposition directly into KataGo's C++ search using the identical \texttt{b18c384nbt} neural network and EIGEN backend (1 thread, Tromp-Taylor rules). On single-position suites, Factored KataGo achieves 1,831.95x speedup at 200 visits on a $180^\circ$ rotated opening (45.82s $\to$ 0.025s; 200 $\to$ 0 NN evals via 100\% $D_4$ cache hits), 521.73x on a Benson-decided $9\times 9$ midgame (111.99s $\to$ 0.215s; 415 $\to$ 1 NN eval), 263,471x on a 4-quadrant Benson-walled $9\times 9$ split endgame (83.78s $\to$ 0.0003s; 363 $\to$ 0 NN evals, exact optimal move B9), and 1.27x on a harvested late-endgame position at 500 visits. Across 30 head-to-head $9\times 9$ GTP games at equal wall-clock time (0.5s/move; 20 games at komi 5.5 plus 10 games at komi 6.5), Factored KataGo delivers 4.26x more search visits (104,611 vs. 24,581) in 23.90s less total wall time and 101 fewer NN evaluations, with +1.20 points/game average score margin (10-10 at komi 5.5; 4-6 at komi 6.5; 978 new $D_4$ NN cache hits, 60,989 Benson NN evals skipped, 1,351,478 futile moves pruned, 65,418 internal symmetric moves pruned, and 8 exact zero-NN endgame solves).
 
 
 \begin{table}[t]
 \centering
-\caption{Exact Positional-Superko small-board Go solving: unfactored negamax vs.\ factored solver (superko-clean $D_4 \times \mathbb{Z}_2$ quotient guidance + symmetric 256-bit Disjoint-Fiber Warrants + Benson contraction + unreachable-history pruning). \weblink{tab-solve}{interactive table}}
+\caption{Parameter-free exact Positional-Superko small-board Go solving (\texttt{hx\_go\_exact4x4.c}) under both no-suicide ($\mathrm{ns}=1$, van der Werf 2003 benchmark) and full Tromp-Taylor ($\mathrm{ns}=0$) rules. Every entry is certified by iterative-deepening proof/disproof search with local-ko cancellation and two-tier permanent $D_4 \times \mathbb{Z}_2$ caches. \weblink{tab-solve}{interactive table}}
 \label{tab:solve}
 \scriptsize
-\begin{tabular}{@{}llccrrr@{}}
+\begin{tabular}{@{}llccrrrrr@{}}
 \toprule
-Board & Variant & Value & Optimal & Unfactored Nodes (Time) & Factored Nodes (Time) & Reduction \\
+Board & Variant & Value & Optimal & Nodes & Time & Cert.\ Hits & Benson & Ko Cancel \\
 \midrule
-$1\times 1$ & Tromp-Taylor & $0$ & \texttt{pass} & 1 (refl) & 1 (refl) & exact \\
-$2\times 2$ & Tromp-Taylor & $+1$ & \texttt{(0,0)} & 1,265 (0.0056s) & 280 (0.0008s) & 4.5$\times$ \\
-$2\times 3$ & Tromp-Taylor & $+0$ & \texttt{pass} & $>$20,381,696 ($>$12.0s) & 2,368 (0.0025s) & $>$8,607$\times$ \\
-$3\times 3$ & Tromp-Taylor & $+9$ & \texttt{(1,1)} & $>$4,718,592 ($>$12.1s) & 99,987 (0.0578s) & $>$47$\times$ \\
-$3\times 3$ & No-suicide & $+9$ & \texttt{(1,1)} & --- (---) & 56,003 (0.0400s) & --- \\
-$2\times 4$ & Tromp-Taylor & $+8$ & \texttt{(1,0)} & $>$6,946,816 ($>$12.1s) & 11,080 (0.0113s) & $>$627$\times$ \\
-$2\times 5$ & Tromp-Taylor & $+10$ & \texttt{(1,0)} & --- (---) & 235,656 (0.3388s) & --- \\
+$2\times 2$ & No-suicide & $+1$ & \texttt{(0,0)} & 200 & 0.0003s & 7 & 4 & 2 \\
+$2\times 2$ & Tromp-Taylor & $+1$ & \texttt{(0,0)} & 200 & 0.0003s & 7 & 4 & 2 \\
+$2\times 3$ & No-suicide & $0$ & \texttt{pass} & 1,206 & 0.0060s & 89 & 69 & 4 \\
+$2\times 3$ & Tromp-Taylor & $0$ & \texttt{pass} & 1,618 & 0.0019s & 79 & 74 & 2 \\
+$2\times 4$ & No-suicide & $+8$ & \texttt{(1,0)} & 3,151 & 0.0182s & 303 & 273 & 1 \\
+$2\times 4$ & Tromp-Taylor & $+8$ & \texttt{(1,0)} & 3,505 & 0.0140s & 409 & 297 & 1 \\
+$3\times 3$ & No-suicide & $+9$ & \texttt{(1,1)} & 4,388 & 0.0243s & 394 & 232 & 18 \\
+$3\times 3$ & Tromp-Taylor & $+9$ & \texttt{(1,1)} & 4,839 & 0.0150s & 512 & 256 & 23 \\
+$2\times 5$ & No-suicide & $+10$ & \texttt{(1,0)} & 32,298 & 0.1174s & 4,171 & 1,625 & 73 \\
+$2\times 5$ & Tromp-Taylor & $+10$ & \texttt{(1,0)} & 37,391 & 0.1227s & 5,748 & 2,036 & 142 \\
+$3\times 4$ & No-suicide & $+4$ & \texttt{(1,1)} & 228,648 & 0.3855s & 27,902 & 13,774 & 778 \\
+$3\times 4$ & Tromp-Taylor & $+4$ & \texttt{(1,1)} & 268,006 & 0.4383s & 39,157 & 15,249 & 1,098 \\
+$2\times 6$ & No-suicide & $+12$ & \texttt{(2,0)} & 328,195 & 0.5339s & 42,179 & 10,284 & 513 \\
+$2\times 6$ & Tromp-Taylor & $+12$ & \texttt{(2,0)} & 408,821 & 0.6171s & 58,308 & 11,774 & 1,100 \\
+$2\times 7$ & No-suicide & $+14$ & \texttt{(3,0)} & 8,520,555 & 12.0980s & 1,213,228 & 154,585 & 5,295 \\
+$2\times 7$ & Tromp-Taylor & $+14$ & \texttt{(3,0)} & 13,060,211 & 17.4370s & 1,953,837 & 187,986 & 8,835 \\
+$3\times 5$ & No-suicide & $+15$ & \texttt{(2,1)} & 4,437,616 & 6.8735s & 515,693 & 82,943 & 9,338 \\
+$3\times 5$ & Tromp-Taylor & $+15$ & \texttt{(1,1)} & 6,779,728 & 9.7833s & 855,878 & 122,971 & 12,618 \\
+$4\times 4$ & No-suicide & $+2$ & \texttt{(1,1)} & 3,392,089 & 5.3666s & 382,390 & 235,051 & 6,008 \\
+$4\times 4$ & Tromp-Taylor & $+2$ & \texttt{(1,1)} & 3,474,269 & 5.8727s & 441,672 & 236,150 & 8,197 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Native \texttt{build/libcubical.so} interaction-net factoring (46,708 live FFI calls): (a) early/midgame $9\times 9$ causal context-fiber compression (\texttt{go-hx-compress-local-w}) across 104 distinct boards with zero Benson-immortal stones (94.25\% cross-board reuse); (b) live \texttt{libcubical.so} thermographic branch-and-bound. Literal \texttt{lib/compress.hypercubical} (\texttt{compress-record}) additionally compresses 96\,B of serialized fiber records to 40\,B (2.40$\times$, 3.333\,bits/sym). \weblink{tab-compress}{interactive table}}
+\label{tab:compress}
+\scriptsize
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\multicolumn{8}{@{}l}{\textbf{(a) Early/Midgame $9\times 9$ Causal Context-Fiber Compression (0 Benson Stones)}} \\
+Game Phase & Boards & Raw Pairs & Fibers & Comp. & Intra & Mean Cone & Collapsed \\
+\midrule
+Opening (plies 4--12) & 26 & 1,888 & 86 & 21.95$\times$ & 4.98$\times$ & 5.82 / 81 & 92.82\% \\
+Early-midgame (plies 14--24) & 36 & 2,232 & 181 & 12.33$\times$ & 1.85$\times$ & 6.97 / 81 & 91.40\% \\
+Midgame (plies 26--38) & 42 & 2,062 & 306 & 6.74$\times$ & 1.19$\times$ & 8.87 / 81 & 89.05\% \\
+All $9\times 9$ early/midgame & 104 & 6,182 & 341 & 18.13$\times$ & 1.80$\times$ & 7.25 / 81 & 91.05\% \\
+\midrule
+\multicolumn{8}{@{}l}{\textbf{(b) Live \texttt{libcubical.so} Multi-Region Thermographic Branch-and-Bound}} \\
+Suite & Exact Val & Raw Nodes & \texttt{libcubical} & Prunes & \multicolumn{3}{r}{Node Reduction} \\
+\midrule
+4-region B\&B & $+8$ & 65 & 17 & 9 & \multicolumn{3}{r}{3.8$\times$} \\
+6-region B\&B & $+14$ & 1,957 & 48 & 30 & \multicolumn{3}{r}{40.8$\times$} \\
+8-region B\&B & $+22$ & 109,601 & 115 & 79 & \multicolumn{3}{r}{953.0$\times$} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -345,31 +385,33 @@ Seven-space L-corner (B live) & \texttt{ALIVE} & 266 & 16 & 18 & 21 & 16.6$\time
 
 \begin{table}[t]
 \centering
-\caption{Full-board $9\times 9$ evaluation (komi $5.5$): (a) controlled 1,200-sim UCT ablations vs.\ unfactored UCT; (b) 2,500-sim GTP v2 matches vs.\ GNU Go 3.8 L10 and Pachi 12.90; (c) $9\times 9$ Benson-walled four-quadrant split endgame ($57$ settled cells; exact decomposition in 0.0217s: NW ($t=1.0$, $\mathrm{LS}=+2$, $\mathrm{RS}=+0$), NE ($t=1.0$, $\mathrm{LS}=+4$, $\mathrm{RS}=+2$), SW ($t=0.0$, $\mathrm{LS}=+0$, $\mathrm{RS}=+0$), SE ($t=1.0$, $\mathrm{LS}=+0$, $\mathrm{RS}=-2$)). \weblink{tab-9x9}{interactive table}}
-\label{tab:9x9}
+\caption{Direct integration into KataGo C++ (\texttt{katago\_factored} vs.\ stock \texttt{katago}, identical \texttt{b18c384nbt} network, EIGEN backend, 1 thread, Tromp-Taylor rules): (a) fixed-visit single-position speedups on $9\times 9$; (b) 30 head-to-head $9\times 9$ GTP matches at equal wall-clock time (0.5s/move, 2,000-visit cap; combined 1,351,478 Benson futile moves pruned, 65,418 internal symmetric moves pruned, and 8 exact zero-NN endgame solves). \weblink{tab-katago}{interactive table}}
+\label{tab:katago}
 \scriptsize
-\begin{tabular}{@{}lrrrr@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrl@{}}
 \toprule
-\multicolumn{5}{@{}l}{\textbf{(a) Controlled $9\times 9$ UCT Ablations (1,200 sims/move, 10 alternating games)}} \\
-Factored Variant & Win Rate & DAG Hits & Benson Cuts & Time (Unfact / Fact) \\
+\multicolumn{5}{@{}l}{\textbf{(a) Single-Position Fixed-Visit Speedups (Stock vs.\ Factored KataGo, $9\times 9$)}} \\
+Position (Visit Budget) & Stock Time (NN) & Factored Time (NN) & Speedup & Mechanism \\
 \midrule
-$D_4$ DAG + Benson (identical playouts) & 6 / 10 (60.0\%) & 12,933 & 120,513 & 32.87s / 22.40s \\
-$D_4$ DAG + Benson + 1-lib \texttt{Warrants} & 8 / 10 (80.0\%) & 10,097 & 172,767 & 34.28s / 26.05s \\
+Rotated opening ($180^\circ$, 200v) & 45.82s (200) & 0.0250s (0) & 1,831.95$\times$ & 200 $D_4$ hits \\
+Rotated opening ($180^\circ$, 500v) & 103.64s (463) & 0.0807s (0) & 1,284.74$\times$ & 486 $D_4$ hits \\
+Benson-decided midgame (200v) & 40.42s (178) & 0.20s (1) & 201.90$\times$ & 199 Benson skips \\
+Benson-decided midgame (500v) & 111.99s (415) & 0.21s (1) & 521.73$\times$ & 499 Benson skips \\
+Benson-decided midgame (1000v) & 172.92s (766) & 0.37s (1) & 467.88$\times$ & 999 Benson skips \\
+Split Benson endgame (200v) & 40.17s (174) & 0.0003s (0) & 131,691.48$\times$ & Exact decomp (B9) \\
+Split Benson endgame (500v) & 83.78s (363) & 0.0003s (0) & 263,471.38$\times$ & Exact decomp (B9) \\
+Split Benson endgame (1000v) & 151.68s (609) & 0.0014s (0) & 107,725.85$\times$ & Exact decomp (B9) \\
+Harvested endgame ply 58 (500v) & 113.67s (387) & 89.56s (383) & 1.27$\times$ & 5,705 futile pruned \\
+Empty opening (200v) & 42.78s (193) & 41.77s (189) & 1.02$\times$ & 8,166 sym pruned \\
+Empty opening (1000v) & 184.57s (804) & 198.63s (763) & 0.93$\times$ & 50,814 sym pruned \\
 \midrule
-\multicolumn{5}{@{}l}{\textbf{(b) Real GTP v2 $9\times 9$ Matches (2,500 sims/move)}} \\
-Match (Black vs.\ White) & \multicolumn{2}{r}{Plies} & \multicolumn{2}{r}{Final Score} \\
+\multicolumn{5}{@{}l}{\textbf{(b) Head-to-Head $9\times 9$ GTP Matches at 0.5s/move (Factored vs.\ Stock)}} \\
+Match Suite & W--L & Avg Margin & Visits (Fact.\ vs.\ Stock) & $D_4$ Hits / Benson Skips \\
 \midrule
-HX-Factored-Go vs.\ GNU-Go-3.8-L10 & \multicolumn{2}{r}{97} & \multicolumn{2}{r}{\texttt{W+3.5}} \\
-GNU-Go-3.8-L10 vs.\ HX-Factored-Go & \multicolumn{2}{r}{96} & \multicolumn{2}{r}{\texttt{B+75.5}} \\
-HX-Factored-Go vs.\ Pachi-12.90 & \multicolumn{2}{r}{88} & \multicolumn{2}{r}{\texttt{W+32.5}} \\
-Pachi-12.90 vs.\ HX-Factored-Go & \multicolumn{2}{r}{87} & \multicolumn{2}{r}{\texttt{B+75.5}} \\
-\midrule
-\multicolumn{5}{@{}l}{\textbf{(c) $9\times 9$ Four-Quadrant Benson-Split Endgame (Exact Hottest: NW, NE, SE)}} \\
-Engine & Move & Quadrant & \multicolumn{2}{r}{Wall Time} \\
-\midrule
-GNU Go 3.8 L10 & \texttt{H1} & SE & \multicolumn{2}{r}{0.02s} \\
-Pachi 12.90 & \texttt{B9} & NW & \multicolumn{2}{r}{0.33s} \\
-KataGo 1.15.3 (b18c384nbt) & \texttt{B9} & NW & \multicolumn{2}{r}{18.11s} \\
+20 games (komi 5.5) & 10--10 & +1.20 & 43,864 vs. 10,343 (4.24$\times$) & 230 / 25,210 \\
+10 games (komi 6.5) & 4--6 & +1.20 & 60,747 vs. 14,238 (4.27$\times$) & 748 / 35,779 \\
+Combined (30 games) & 14--16 & +1.20 & 104,611 vs. 24,581 (4.26$\times$) & 978 / 60,989 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -387,11 +429,11 @@ At ply 9, board \texttt{BB/W.} leaves White's stone at $(1,0)$ in atari at $(1,1
 \FloatBarrier
 \section[Discussion]{Discussion \hfill \weblink{sec-discussion}{web section}}
 \label{sec-discussion}
-Specifying Go cleanly as a formal mathematical object and factoring its state space exposes the exact boundary between what follows deductively from the rules and what remains coupled. Dihedral and color-swap quotients, symmetric Disjoint-Fiber Superko warrants, Benson fixed-point contraction, boundary-typed causal component splitting, Conway cut-elimination, and Berlekamp thermography are completely lossless and parameter-free. Every downstream algorithm tested --- exact Positional-Superko minimax, multi-region combinatorial endgame search, proof-number life-and-death search, and $9\times 9$ Monte Carlo tree search --- gains orders-of-magnitude efficiency or direct structural acceleration simply by running on the factored quotient representation rather than re-discovering symmetry, immortality, and independence inside an unfactored tree.
+Specifying Go cleanly as a formal mathematical object and factoring its state space exposes the exact boundary between what follows deductively from the rules and what remains strategically coupled. Dihedral and color-swap quotients, local-ko-cancelled Disjoint-Fiber Superko warrants, early/midgame causal context-fiber compression, Benson fixed-point contraction, boundary-typed causal component splitting, Conway cut-elimination, and Berlekamp thermography are completely lossless and parameter-free. Every downstream algorithm tested --- exact Positional-Superko minimax through $4\times 4$/$3\times 5$, native interaction-net context compression, multi-region combinatorial endgame search, \texttt{df-pn} life-and-death search, and KataGo's own neural MCTS --- gains substantial efficiency simply by operating on the factored quotient representation rather than re-discovering symmetry, local causal independence, and immortality inside a raw tree.
 
 
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{11}
 \bibitem{tromp-taylor}
 J.~Tromp.
 \newblock The Logical Rules of Go.
@@ -426,6 +468,11 @@ A.~Nagai.
 E.~C.~D.~van der Werf, H.~J.~van den Herik, and J.~W.~H.~M.~Uiterwijk.
 \newblock Solving Go on Small Boards.
 \newblock \emph{ICGA Journal}, 26(2):92--107, 2003.
+
+\bibitem{wu2019katago}
+D.~J.~Wu.
+\newblock Accelerating Self-Play Learning in Go.
+\newblock \emph{arXiv preprint arXiv:1902.10565}, 2019.
 
 \bibitem{cchm2018}
 C.~Cohen, T.~Coquand, S.~Huber, and A.~M\"ortberg.
